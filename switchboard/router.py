@@ -11,7 +11,8 @@ from .credits import Ledger, SourceStatus
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "image_gen": ["generate an image", "generate image", "create an image", "make an image", "build an image", "build image", "draw", "illustration",
-                  "logo", "picture of", "image of", "wallpaper", "poster", "icon for", "concept art", "photo of"],
+                  "logo", "picture of", "image of", "wallpaper", "poster", "icon for", "concept art", "photo of",
+                  "picture for", "image for", "photo for", "painting of", "drawing of", "artwork"],
     "image_edit": ["photoshop", "retouch", "remove the background", "remove background", "psd", "edit this image",
                    "edit the photo", "layer mask", "color grade", "colour grade"],
     "design_3d": ["blender", "3d model", "mesh", ".fbx", ".obj", "low poly", "low-poly", "rigging", "uv map"],
@@ -33,6 +34,9 @@ CATEGORY_KEYWORDS: dict[str, list[str]] = {
                 "translate", "letter", "caption", "grammar", "proofread", "paraphrase", "spelling", "tone"],
 }
 PRIORITY = list(CATEGORY_KEYWORDS) + ["chat"]
+# "build me a picture …", "make a nice photo …", "create an image …": a making verb shortly before a picture noun.
+IMAGE_REQUEST = re.compile(r"\b(build|make|create|generate|draw|paint|design|render|produce|give me|show me|send me)\b"
+                           r"[^.?!\n]{0,40}?\b(picture|image|photo|illustration|wallpaper|painting|drawing|artwork|poster|logo)s?\b")
 UP_WORDS = ["architecture", "entire", "full app", "complete app", "production", "from scratch", "complex",
             "multi-step", "end-to-end", "scalable", "whole project", "multiplayer", "optimi*", "security audit",
             "detailed", "in depth", "in-depth", "thorough", "step by step"]
@@ -141,6 +145,9 @@ def classify(prompt: str, attachments: int = 0, image_attachments: int = 0, hist
         if h:
             scores[cat] = len(h)
             signals.append(f"{cat}: {', '.join(h[:3])}")
+    if IMAGE_REQUEST.search(text):  # an explicit request to make a picture wins over incidental words like "build"
+        scores["image_gen"] = max(scores.values(), default=0) + 1
+        signals.append("image_gen: asked to make a picture")
     if scores:
         best = max(scores.values())
         category = next(c for c in PRIORITY if scores.get(c) == best)
@@ -257,6 +264,12 @@ class Router:
             m = self.catalog.find(model, provider)
             if not m:
                 raise ValueError(f"Unknown model '{model}'. See `switchboard models list`.")
+            if "image_gen" in m.features and "image_gen" not in profile.needs and not ({"chat", "writing"} & m.features):
+                warnings.append(f"{m.label or m.id} only makes pictures, so this message was answered automatically.")
+                plan = self.plan(prompt, available | set(limits), profile, effort=effort, mode=mode, billing=billing,
+                                 limits=limits, allow_handoff=False)
+                plan.warnings = warnings + plan.warnings
+                return plan
             if not allow_handoff and 'handoff' in m.features:
                 raise ValueError('This app needs a manual handoff. Choose a connected chat model for a direct reply.')
             if m.provider in limits:

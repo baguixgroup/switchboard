@@ -179,7 +179,19 @@ document.addEventListener("click", (e) => {
 });
 
 // ---------------------------------------------------------------- markdown (safe: escapes everything first)
-function md(src) {
+function localFileUrl(path, task) {
+  // Map a path an app printed (absolute inside the task folder, or relative like ./image.png) to the task file link.
+  if (!task || !task.id || /^[a-z]{2,}:/i.test(path)) return null;  // web links; C:\ drive paths are fine
+  const base = String(task.output_path || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  let p; try { p = decodeURIComponent(path); } catch (e) { p = path; }
+  p = p.replace(/\\/g, "/");
+  if (base && p.startsWith(base + "/")) p = p.slice(base.length + 1);
+  else if (p.startsWith("/") || /^[a-z]:\//i.test(p)) return null;
+  p = p.replace(/^\.\//, "");
+  if (!p || p.includes("..")) return null;
+  return `/api/tasks/${encodeURIComponent(task.id)}/file?path=${encodeURIComponent(p)}`;
+}
+function md(src, task) {
   const blocks = [];
   let text = String(src || "").replace(/\r\n/g, "\n").replace(/```([^\n`]*)\n([\s\S]*?)```/g, (_, info, code) => {
     blocks.push({ info: info.trim(), code: code.replace(/\n$/, "") });
@@ -189,7 +201,12 @@ function md(src) {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, "$1<i>$2</i>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (all, label, path) => {
+      if (/^https?:/i.test(path) || path.startsWith("/api/tasks/")) return all;
+      const url = localFileUrl(path.replace(/&amp;/g, "&"), task);
+      return url ? `<a href="${url}" target="_blank" rel="noopener">${label}</a>` : `${label} <span class="muted">(${path})</span>`;
+    });
   const out = [];
   let para = [], list = null, quote = [], table = [];
   const flush = () => {
@@ -461,13 +478,13 @@ function msgHtml(m, i) {
     body = `<div class="row"><span class="typing"><i></i><i></i><i></i></span><span class="muted small" data-elapsed="${m.startedAt}">Working…</span>
       ${plan && plan.where ? `<span class="badge">on ${esc(plan.where)}</span>` : ""}</div>`;
   } else if (m.state === "waiting") {
-    body = `<div class="badge warn">Action needed from you</div><div class="md">${md(m.task.result)}</div>${handoffHtml(m.task)}`;
+    body = `<div class="badge warn">Action needed from you</div><div class="md">${md(m.task.result, m.task)}</div>${handoffHtml(m.task)}`;
   } else if (m.state === "failed") {
     body = `<div class="alert critical">${I("alert")}<div class="grow"><div class="t">That didn't work</div><div class="m" style="white-space:pre-wrap">${esc(m.error)}</div></div></div>
       <div class="row" style="margin-top:10px"><button class="sm" data-retry="${i}">${I("refresh")} Try again</button></div>`;
   } else {
     const t = m.task || {};
-    body = `<div class="md">${md(t.result)}</div>${filesHtml(t.id, m.files)}${detailsHtml(t, p)}`;
+    body = `<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}${filesHtml(t.id, m.files)}${detailsHtml(t, p)}`;
   }
   const t = m.task || {};
   const exec = (t.plan && t.plan.executed) || "";
@@ -475,15 +492,38 @@ function msgHtml(m, i) {
   const meta = m.state === "done" ? `<span>· ${p.usage_cost_unknown?"Cost not reconciled":money(t.cost_usd)}</span>` : "";
   return `<div class="msg ai"><div class="body"><div class="msg-head"><span class="who">${esc(label)}</span>${p.provider ? kindBadge(p) : ""}${p.effort ? `<span class="badge">${I("bolt")} ${esc(p.effort)}</span>` : ""}${meta}${where}</div>${body}</div></div>`;
 }
+function needsEditsHtml(t) {
+  const blocked = /permission|not allowed|wasn't granted|was not granted|blocked/i.test(t.result || "")
+    && /\b(writ|sav|creat)/i.test(t.result || "");
+  const isPlanApp = (modelByKey((t.plan && t.plan.executed) || "") || { features: [] }).features.includes("cli");
+  if (!blocked || !isPlanApp || !S.settings || S.settings.permissions.cli_agents_can_edit) return "";
+  return `<div class="alert warning" style="margin-top:10px">${I("info")}<div class="grow"><div class="t">The app wasn't allowed to save files</div>
+    <div class="m">Plan apps like Claude Code can only create files in this task's own folder when you allow it.</div>
+    <div class="row" style="margin-top:8px"><button class="sm primary" data-allow-edits="${esc(t.id)}">Allow and try again</button></div></div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-allow-edits]");
+  if (!b) return;
+  guard(async () => {
+    await api("/api/settings", { method: "PUT", body: { permissions: { cli_agents_can_edit: true } } });
+    S.settings = await api("/api/settings");
+    const msg = ASK.messages.find((m) => m.task && m.task.id === b.dataset.allowEdits);
+    toast("Plan apps can now save files in the task folder");
+    if (msg && msg.body && onPage("ask")) runPlan(msg.body, await api("/api/plan", { body: msg.body }));
+  }, b);
+});
 const addFileBtn = (id, label = "Add a file") => `<label class="btn sm ghost" style="cursor:pointer">${I("plus")} ${label}<input type="file" hidden data-addfile="${esc(id)}"></label>`;
 function handoffHtml(t) {
   const h = (t.plan || {}).handoff || {};
-  const desks = S.nodes.filter((n) => n.online && ["windows", "macos"].includes(n.platform));
+  const seen = new Set();
+  const desks = S.nodes.filter((n) => n.online && ["windows", "macos"].includes(n.platform))
+    .sort((a, b) => (a.role === "agent" ? 0 : 1) - (b.role === "agent" ? 0 : 1))  // the agent runs in your desktop session
+    .filter((n) => { const k = n.hostname || n.node; if (seen.has(k)) return false; seen.add(k); return true; });
   const status = ["writing", "chat"].includes(h.task_type) ? `<p class="small muted">Paste the text into ${esc(h.label)}, then paste the answer back below.</p>` : h.watching
     ? `<div class="row small muted" style="margin-top:10px"><span class="typing"><i></i><i></i><i></i></span>Watching the Downloads folder on <b>${esc(h.watching)}</b> for your image…</div>`
     : h.watch_note ? `<p class="small warn" style="margin:10px 0 0">${esc(h.watch_note)} Open the app again, or add the image with Add a file.</p>` : "";
   return `<div class="row" style="margin-top:12px">
-      ${desks.map((n) => `<button class="sm primary" data-open="${esc(n.node)}" data-task="${esc(t.id)}">${I("external")} Open ${esc(h.label)} on ${esc(n.node)}</button>`).join("")}
+      ${desks.map((n) => `<button class="sm primary" data-open="${esc(n.node)}" data-task="${esc(t.id)}">${I("external")} Open ${esc(h.label)}${desks.length > 1 ? " on " + esc(n.hostname || n.node) : ""}</button>`).join("")}
       <button class="sm" data-copy="${esc(h.prompt || "")}">${I("copy")} Copy prompt</button>
       ${h.url ? `<a class="btn sm" href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.label)} website ${I("external")}</a>` : ""}
       ${["writing", "chat"].includes(h.task_type) ? `<button class="sm primary" data-writing-result="${esc(t.id)}">${h.task_type === "chat" ? "Paste answer" : "Paste edited text"}</button>` : addFileBtn(t.id)}</div>${status}`;
@@ -604,11 +644,19 @@ function buildBody(text) {
   return { prompt: text, model: m ? m.key : null, effort: ASK.effort, mode: ASK.mode, billing: ASK.billing, direct_only: !ASK.who,
     tools: ASK.tools, images: ASK.images.map((x) => x.data) };
 }
+const RETRY = /^(please\s+)?(try (it )?again|again|retry|redo( it)?|one more( time)?|another( one)?|do it again|make another( one)?)[.!?]*$/i;
+const oneShot = (m) => m && (m.features.includes("handoff") || (m.features.includes("image_gen") && !m.features.includes("chat")));
 async function send() {
   const ta = $("#prompt");
   const text = (ta ? ta.value : "").trim();
   if (!text || ASK.busy) return;
   const body = buildBody(text);
+  const lastAi = [...ASK.messages].reverse().find((m) => m.role === "ai" && m.body);
+  if (RETRY.test(text) && lastAi && lastAi.plan && lastAi.plan.profile && lastAi.plan.profile.category === "image_gen") {
+    body.prompt = lastAi.body.prompt;  // "try again" after a picture: make that picture again
+    if (!body.model && lastAi.state !== "failed") body.model = lastAi.plan.provider + ":" + lastAi.plan.model;
+  }
+  if (oneShot(ASK.who && modelByKey(ASK.who))) { ASK.who = null; updateComposerLabels(); }
   ASK.busy = true;
   ASK.messages.push({ role: "user", text, images: ASK.images.map((x) => x.data) });
   ASK.draft = ""; ASK.images = [];
@@ -687,7 +735,7 @@ function pickWho() {
   const md = modal({ title: "Who should answer?", wide: true,
     body: `<div class="opt${!ASK.who ? " on" : ""}" data-key="auto"><div class="avatar">${I("spark")}</div><div class="grow"><b>Automatic (recommended)</b>
       <div class="sub">Tazrivo picks the best fit for each task and your spending setting.</div></div></div>
-      ${section("Your plans · automatic", groups.plan)}${section("Manual app handoffs · you finish the task", groups.manual)}${section("Free", groups.free)}${section("Pay per use", groups.paid)}${section("Not set up yet", groups.off, true)}` });
+      ${section("Your plans · answers here automatically", groups.plan)}${section("Free", groups.free)}${section("Pay per use", groups.paid)}${section("Copy-paste to another app · you send it there yourself, for one message", groups.manual)}${section("Not set up yet", groups.off, true)}` });
   $$(".opt[data-key]", md.el).forEach((o) => (o.onclick = () => {
     if (!o.dataset.key) return;
     ASK.who = o.dataset.key === "auto" ? null : o.dataset.key;
@@ -768,7 +816,7 @@ async function renderTask(id) {
       <button class="sm" id="again">${I("refresh")} Ask again</button><button class="sm primary" id="cont">${I("chat")} Continue this chat</button></div>
     <div class="msg user"><div class="bubble">${esc(t.prompt)}</div></div>
     <div class="msg ai"><div class="body"><div class="msg-head"><span class="who">${esc(p.model_label || "")}</span>${p.provider ? kindBadge(p) : ""}<span>· ${p.usage_cost_unknown?"Cost not reconciled":money(t.cost_usd)} · ${ago(t.ts)}</span></div>
-      ${t.status === "failed" ? `<div class="alert critical">${I("alert")}<div class="m" style="white-space:pre-wrap">${esc(t.error)}</div></div>` : `<div class="md">${md(t.result)}</div>`}
+      ${t.status === "failed" ? `<div class="alert critical">${I("alert")}<div class="m" style="white-space:pre-wrap">${esc(t.error)}</div></div>` : `<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}`}
       ${t.status === "waiting" ? handoffHtml(t) : ""}
       ${filesHtml(t.id, files)}${detailsHtml(t, p)}</div></div>`;
   $("#again").onclick = () => { ASK.draft = t.prompt; location.hash = "#ask"; };

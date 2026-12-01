@@ -67,7 +67,7 @@ permissions:                       # what MODELS may do on their own through too
   device_actions: read_only        # none | read_only | all   (read_only = list, screenshot, logs)
   server_actions: read_only        # none | read_only | all   (all = deploy + remote commands)
   install_tools: false
-  cli_agents_can_edit: false       # let Claude Code / Codex / Copilot / Gemini CLIs edit files in the task folder
+  cli_agents_can_edit: true        # let Claude Code / Codex / Copilot / Gemini CLIs create and edit files in the task folder
 
 providers:
   anthropic:  {kind: anthropic, api_key_env: ANTHROPIC_API_KEY}
