@@ -189,6 +189,14 @@ def cmd_launch(cfg: Config, a) -> None:
         print(f"Tazrivo is set up as {cfg.role} '{cfg.node_name}'. Dashboard: {url}")
 
 
+def cmd_quit(cfg: Config, a) -> None:
+    """Quit every Tazrivo window, Laith, the agent and the hub on this computer, until login or until opened."""
+    from .quit import quit_everything
+
+    r = quit_everything(cfg)
+    print(f"Tazrivo has quit on this computer ({r['stopped']} program(s) stopped). Open Tazrivo to start it again.")
+
+
 def cmd_pet(cfg: Config, a) -> None:
     from .desktop_pet import control, run
     if a.action=='run' and not paths.is_frozen():run(cfg,a.panel)
@@ -612,6 +620,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s=sub.add_parser("launch", help="open Tazrivo: the setup wizard the first time, then the dashboard")
     s.add_argument('--page',help='open a Tazrivo page, e.g. #laith')
+    sub.add_parser("quit", help="quit Tazrivo on this computer: every window, Laith, the agent and hub")
     s=sub.add_parser('pet',help='show or hide Laith, your animated desktop companion')
     s.add_argument('action',choices=['show','hide','panel','pause','resume','stop','status','run'],default='show',nargs='?')
     s.add_argument('--panel',action='store_true',help=argparse.SUPPRESS)
@@ -712,7 +721,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-COMMANDS = {"init": cmd_init, "setup": cmd_setup, "launch": cmd_launch, "pet": cmd_pet, "serve": cmd_serve, "agent": cmd_agent, "tray": cmd_tray, "ask": cmd_ask, "plan": cmd_plan,
+COMMANDS = {"init": cmd_init, "setup": cmd_setup, "launch": cmd_launch, "quit": cmd_quit, "pet": cmd_pet, "serve": cmd_serve, "agent": cmd_agent, "tray": cmd_tray, "ask": cmd_ask, "plan": cmd_plan,
             "credits": cmd_credits, "alerts": cmd_alerts, "models": cmd_models, "nodes": cmd_nodes,
             "device": cmd_device, "tools": cmd_tools, "mcp": cmd_mcp, "service": cmd_service, "doctor": cmd_doctor, "voice":cmd_voice}
 

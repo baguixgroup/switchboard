@@ -222,7 +222,7 @@ def run_tray(config) -> None:
         pystray.MenuItem("Open output folder", lambda *_: open_path(str(config.output_dir))),
         pystray.MenuItem("Change setup…", lambda *_: open_setup()),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit Tazrivo", lambda icon, _: quit_all(icon)),
+        pystray.MenuItem("Quit Tazrivo" + (" and its hub" if config.role == "hub" else ""), lambda icon, _: quit_all(icon)),
     )
     if os_family() == "macos":
         # Menu-bar only: no Dock icon for this background process (the app window has its own).
@@ -260,7 +260,7 @@ def run_tray(config) -> None:
             loop.call_soon_threadsafe(stop_event.set)
 
     def quit_all(icon) -> None:
-        """Quit means quit: the agent, Laith and the app window stop, and nothing starts them again."""
+        """Quit means quit: every Tazrivo window, Laith and the agent stop, and nothing starts them again."""
         loop_holder["quit"] = True
         _stop_loop()
         from .window import close_existing
@@ -296,7 +296,6 @@ def run_tray(config) -> None:
     icon.run()
     if loop_holder.get("quit"):
         bg.join(timeout=15)  # let the agent and Laith stop before this process ends
-        if os_family() == "macos":
-            from .service import mac_quit
-            with contextlib.suppress(Exception):
-                mac_quit("tray")
+        from .quit import quit_everything
+        with contextlib.suppress(Exception):
+            quit_everything(config)  # other windows, Laith, a separate agent or hub, copies started by hand

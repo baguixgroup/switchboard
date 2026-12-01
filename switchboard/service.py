@@ -99,17 +99,6 @@ def _mac_install(kind: str) -> str:
     return f"macOS: {label} starts at login (started now)."
 
 
-def mac_quit(kind: str = "tray") -> None:
-    """Quit for real: launchd must not start it again until the next login or until you open Tazrivo.
-
-    Unloading the job also covers older installs, whose loaded job still says "always keep alive";
-    their file is rewritten so the next login uses the new rule. Unloading ends this process."""
-    plist = _plist_path(kind)
-    if plist.exists() and OLD_KEEPALIVE in plist.read_text(encoding="utf-8"):
-        plist.write_text(_mac_plist(kind), encoding="utf-8")
-    _run(["launchctl", "bootout", f"gui/{os.getuid()}/com.switchboard.{kind}"], check=False)
-
-
 def _mac_remove(kind: str) -> None:
     plist = _plist_path(kind)
     _run(["launchctl", "bootout", f"gui/{os.getuid()}", str(plist)], check=False)
