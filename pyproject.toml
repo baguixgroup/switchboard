@@ -22,7 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 tray = ["pystray>=0.19", "pillow>=10", "pywebview>=5; sys_platform != 'linux'", "PySide6-Essentials>=6.8,<7; sys_platform == 'darwin' or sys_platform == 'win32'"]
-documents = ["pypdf>=6"]
+documents = ["pypdf>=6", "fpdf2>=2.7"]
 voice = ["sherpa-onnx==2.0.2", "numpy>=2,<3"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 

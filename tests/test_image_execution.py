@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import pytest
-from fastapi.testclient import TestClient
 
 from switchboard import runtime
 from switchboard.catalog import ModelInfo
@@ -18,7 +17,6 @@ from switchboard.engine import Engine
 from switchboard.providers.base import ProviderError, RunRequest
 from switchboard.providers.cli_bridge import CLIProvider, parse_reset
 from switchboard.router import classify
-from switchboard.web.app import create_app
 
 from .conftest import make_home
 
@@ -97,9 +95,13 @@ async def test_codex_image_redirect_and_manual_handoff_confirmation(tmp_path):
     assert plan.provider == 'codex-images' and not plan.needs_confirmation
     automatic = await engine.plan('build an image', billing='plans_only')
     assert automatic.provider == 'codex-images'
-    with TestClient(create_app(engine), client=('203.0.113.9', 1), headers={'Authorization': 'Bearer test-token'}) as client:
-        response = client.post('/api/tasks', json={'prompt': 'build an image', 'model': 'chatgpt-app:images'})
-        assert response.status_code == 409 and response.json()['needs_confirmation']
+    # Picking ChatGPT images: Codex makes it here on the same ChatGPT plan, no copy and paste, no extra question.
+    picked = await engine.plan('build an image', model='chatgpt-app:images', billing='plans_only')
+    assert picked.provider == 'codex-images' and not picked.needs_confirmation
+    # Without Codex on any machine it is the app handoff; unattended runs must still confirm it.
+    engine.nodes.heartbeat({'node': 'mac', 'platform': 'macos', 'cli_providers': []})
+    manual = await engine.plan('build an image', model='chatgpt-app:images', billing='plans_only')
+    assert manual.provider == 'chatgpt-app' and manual.needs_confirmation
 
 
 def test_codex_image_and_text_limits_share_one_quota(tmp_path):

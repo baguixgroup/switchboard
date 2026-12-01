@@ -135,6 +135,17 @@ class Config:
         return self.raw.get("notify") or {}
 
     @property
+    def task_folder_edits(self) -> bool:
+        """May plan apps create files in the task's own folder? On unless you switched it off yourself.
+
+        Older installs wrote `cli_agents_can_edit: false` into config.yaml as the default; that alone doesn't
+        count as a choice. Saving the setting in the dashboard records `edit_choice_saved`."""
+        mine = (self.user_raw.get("permissions") or {})
+        if mine.get("cli_agents_can_edit") is False and not mine.get("edit_choice_saved"):
+            return True
+        return bool(self.permissions.get("cli_agents_can_edit", True))
+
+    @property
     def output_dir(self) -> Path:
         val = self.raw.get("output_dir") or "auto"
         p = paths.default_output_dir() if val == "auto" else paths.expand(str(val))

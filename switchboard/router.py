@@ -49,6 +49,9 @@ REQUIRED_QUALITY = {1: 4.0, 2: 5.5, 3: 7.0, 4: 8.5, 5: 9.5}
 EFFORT_BY_COMPLEXITY = {1: "low", 2: "low", 3: "medium", 4: "high", 5: "xhigh"}
 MODE_WEIGHTS = {"balanced": (2.0, 1.0), "best": (3.0, 0.25), "cheapest": (1.0, 3.0)}
 BILLING = ("plans_only", "plans_first", "any")
+# Copy-paste app routes, and the plan app that answers inside Tazrivo on the same subscription.
+SAME_PLAN_AUTOMATIC = {("claude-app", "chat"): "claude-code", ("chatgpt-app", "chat"): "codex",
+                       ("grok-app", "chat"): "grok-build", ("chatgpt-app", "images"): "codex-images"}
 PLAN_BONUS = 4.0
 
 
@@ -264,8 +267,29 @@ class Router:
             m = self.catalog.find(model, provider)
             if not m:
                 raise ValueError(f"Unknown model '{model}'. See `switchboard models list`.")
+            same_plan = SAME_PLAN_AUTOMATIC.get((m.provider, m.id))
+            if same_plan and same_plan in available and ("image_gen" in m.features) == ("image_gen" in profile.needs):
+                try:  # answer here on the same plan instead of asking you to copy and paste
+                    auto = self.plan(prompt, available | set(limits), profile, provider=same_plan, effort=effort, mode=mode,
+                                     billing=billing, limits=limits)
+                    auto.reasons.append(f"{(m.label or m.id).split(' (')[0]} answers here through {auto.model_label}, on the same plan")
+                    return auto
+                except ValueError:
+                    pass
+            if "image_gen" in profile.needs and "image_gen" not in m.features:
+                try:  # a picture request goes to a picture route, this message only
+                    plan = self.plan(prompt, available | set(limits), profile, effort=effort, mode=mode, billing=billing,
+                                     limits=limits)
+                except ValueError:
+                    plan = None  # no picture route set up: your choice answers as best it can
+                picked = plan and self.catalog.find(plan.model, plan.provider)
+                if picked and "image_gen" in picked.features:
+                    plan.warnings.insert(0, f"{m.label or m.id} can't make pictures, so {plan.model_label} made this one. "
+                                            "Your choice stays selected for your other messages.")
+                    return plan
             if "image_gen" in m.features and "image_gen" not in profile.needs and not ({"chat", "writing"} & m.features):
-                warnings.append(f"{m.label or m.id} only makes pictures, so this message was answered automatically.")
+                warnings.append(f"{m.label or m.id} only makes pictures, so this message was answered automatically. "
+                                "Your choice stays selected for picture requests.")
                 plan = self.plan(prompt, available | set(limits), profile, effort=effort, mode=mode, billing=billing,
                                  limits=limits, allow_handoff=False)
                 plan.warnings = warnings + plan.warnings

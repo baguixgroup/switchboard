@@ -450,7 +450,7 @@ class Engine:
                 run_prompt = run_prompt.replace("{OUTPUT}", str(self.config.output_dir))
             req = RunRequest(prompt=run_prompt, model=m, effort=attempt.native_effort, max_tokens=attempt.max_tokens,
                              history=history, images=images, workdir=task_dir,
-                             allow_edits=not read_only and bool((self.config.permissions or {}).get("cli_agents_can_edit")),
+                             allow_edits=not read_only and self.config.task_folder_edits,
                              max_tool_rounds=int(self.config.router.get("max_tool_rounds", 25)),
                              tool_servers=list(attempt.tools) if (is_cli and "tools" in m.features) else [],
                              task_rel=task_rel,

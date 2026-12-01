@@ -45,6 +45,11 @@ CREATE TABLE IF NOT EXISTS limits (
   until_ts REAL NOT NULL,
   reason TEXT
 );
+CREATE TABLE IF NOT EXISTS shares (
+  token TEXT PRIMARY KEY,
+  task_id TEXT NOT NULL,
+  created REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS alerts_sent (
   key TEXT PRIMARY KEY,
   ts REAL NOT NULL
@@ -173,6 +178,23 @@ class Store:
         now = now or time.time()
         rows = self._exec("SELECT provider, until_ts, reason FROM limits WHERE until_ts > ?", (now,))
         return {r["provider"]: {"until": r["until_ts"], "reason": r["reason"]} for r in rows}
+
+    # ---- share links ------------------------------------------------------------------
+    def share_token(self, task_id: str, create: bool = True) -> str | None:
+        rows = self._exec("SELECT token FROM shares WHERE task_id=?", (task_id,))
+        if rows or not create:
+            return rows[0]["token"] if rows else None
+        import secrets
+        token = secrets.token_urlsafe(18)
+        self._exec("INSERT INTO shares(token, task_id, created) VALUES (?,?,?)", (token, task_id, time.time()))
+        return token
+
+    def shared_task_id(self, token: str) -> str | None:
+        rows = self._exec("SELECT task_id FROM shares WHERE token=?", (token,))
+        return rows[0]["task_id"] if rows else None
+
+    def stop_sharing(self, task_id: str) -> None:
+        self._exec("DELETE FROM shares WHERE task_id=?", (task_id,))
 
     # ---- alerts --------------------------------------------------------------------
     def alert_sent(self, key: str) -> bool:

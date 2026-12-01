@@ -7,7 +7,7 @@ from pathlib import Path
 TABLES = ("tasks", "usage", "laith_chats", "laith_turns", "laith_memories", "laith_profile",
           "laith_reminders", "studio_agents", "studio_blueprints", "studio_goals", "studio_runs",
           "studio_documents", "studio_chunks", "studio_fts", "capability_assets", "capability_jobs",
-          "capability_meetings", "capability_voice", "executions")
+          "capability_meetings", "capability_voice", "executions", "shares")
 
 
 def database_counts(path):

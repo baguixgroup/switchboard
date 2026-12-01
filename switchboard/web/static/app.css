@@ -91,8 +91,8 @@ button:hover, .btn:hover { background: var(--panel-2); text-decoration: none; }
 button:disabled { opacity: .5; cursor: default; }
 button.primary, .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 button.primary:hover { filter: brightness(1.06); background: var(--accent); }
-button.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
-button.ghost:hover { background: var(--panel-2); }
+button.ghost, .btn.ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+button.ghost:hover, .btn.ghost:hover { background: var(--panel-2); }
 button.danger { color: var(--crit); }
 button.sm { min-height: 30px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
 button.icon { padding: 0; width: 36px; min-width: 36px; }

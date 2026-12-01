@@ -65,7 +65,12 @@ What's in the app:
 - **Ask**: a chat. Type a task and Tazrivo picks the AI (or tap **Automatic** to choose one yourself),
   shows "will use Claude, your plan, no credit" before you send, and asks before anything expensive or
   when you picked more effort than the task needs. Follow-up questions continue the conversation.
-  Answers show code with copy buttons, images, and downloadable files.
+  Answers show code with copy buttons, images, and downloadable files. Under each finished answer:
+  **Copy**, **Share** (a read-only link that works on your home network or Tailscale, until you stop
+  sharing; off while household security is on) and **Download** as Markdown, Word or PDF.
+  The AI you pick stays selected until you change it. A message it can't handle (a picture request
+  to a text-only AI, or a question to a picture-only route) goes to the right AI for that one message,
+  and the answer says so.
 - **History**: every task with its answer and files; search it, ask again, or continue a chat.
 - **Plans & credits**: each plan's status ("Ready on win-pc", "At its limit, resets 15:00"), with
   **Set up** (installs the plan app on the computer you choose) and **Sign in** buttons. Also your credits,
@@ -111,9 +116,11 @@ task folder, checks that an actual PNG/JPEG/WebP was produced, returns it to the
 Choosing the normal Codex route for an image request redirects to this image route when available.
 If generation returns only text, the task fails with a clear message rather than claiming an image exists.
 
-**Manual app handoffs:** ChatGPT/Grok app routes open the app and copy a prompt; they do not submit it
-or generate an image automatically. They are grouped separately in the model picker, require explicit
-confirmation, and show **Action needed from you** while waiting. Automatic routes never silently fail
+**Manual app handoffs:** picking Claude, ChatGPT or Grok chat (or ChatGPT images) answers inside Tazrivo
+through the same plan's app (Claude Code, Codex, Grok Build, Codex images) when one is set up on any of
+your computers, so nothing is copied or pasted. Only when none is set up do these routes open the app and
+copy a prompt; they never submit it themselves. They are grouped separately in the model picker, open
+straight away when you pick them in chat (automatic team runs still ask first), and show **Action needed from you** while waiting. Automatic routes never silently fail
 over into a manual handoff. Subscription quota errors (including Claude weekly limits) park the plan
 until its reported reset time; automatic routing can then use another funded provider. An effort
 preference alone does not disable provider failover.
@@ -431,8 +438,9 @@ The tests are offline: they use the `mock` provider and a tiny MCP server
 ### Chat from Plans and remote installation approval
 
 **Plans → Chat with your plans** sends normal questions, writing, research and machine requests
-using plans-only billing. CLI routes reply in Tazrivo. ChatGPT, Claude and Grok app routes
-are explicitly marked: send the copied prompt there, then use **Paste answer** to continue here.
+using plans-only billing. CLI routes reply in Tazrivo. ChatGPT, Claude and Grok chat answer here
+through the same plan's app when it is set up; otherwise send the copied prompt there, then use
+**Paste answer** to continue here.
 These app handoffs preserve chat history and never start an image download watcher.
 
 A controller can advertise a saved administrator SSH connection in its `config.yaml`:

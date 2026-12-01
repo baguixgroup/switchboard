@@ -178,7 +178,8 @@ def register(app: FastAPI, engine, auth) -> None:
     async def get_settings() -> dict:
         return {
             "router": {k: cfg.router.get(k) for k in SETTINGS_SCHEMA["router"]},
-            "permissions": {k: cfg.permissions.get(k) for k in SETTINGS_SCHEMA["permissions"]},
+            "permissions": {**{k: cfg.permissions.get(k) for k in SETTINGS_SCHEMA["permissions"]},
+                            "cli_agents_can_edit": cfg.task_folder_edits},
             "notify": {k: cfg.notify.get(k) for k in SETTINGS_SCHEMA["notify"]},
             "node": {"name": cfg.node_name, "role": cfg.role}, "output_dir": str(cfg.output_dir),
         }
@@ -190,6 +191,8 @@ def register(app: FastAPI, engine, auth) -> None:
             if values:
                 merged = dict(cfg.user_raw.get(section) or {})
                 merged.update(_clean_settings(section, values))
+                if section == "permissions" and "cli_agents_can_edit" in values:
+                    merged["edit_choice_saved"] = True  # an explicit choice from the dashboard
                 cfg.set_section(section, merged)
         engine.router.cfg = cfg.router
         return await get_settings()
@@ -381,6 +384,78 @@ def register(app: FastAPI, engine, auth) -> None:
         if not f.is_file():
             raise HTTPException(404, "not found")
         return FileResponse(f, filename=f.name)
+
+    # ---- copy, download and share an answer ---------------------------------------------------------
+    from fastapi.responses import HTMLResponse, Response
+
+    from .. import export as exporter
+
+    FORMATS = {"md": ("text/markdown; charset=utf-8", "md"),
+               "docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"),
+               "pdf": ("application/pdf", "pdf")}
+
+    def finished_task(task_id: str) -> dict:
+        t = engine.store.get_task(task_id)
+        if not t or t.get("status") != "done" or not t.get("result"):
+            raise HTTPException(404, "This answer isn't ready yet.")
+        return t
+
+    @app.get("/api/tasks/{task_id}/export", dependencies=dep)
+    async def export_task(task_id: str, format: str = "md"):
+        if format not in FORMATS:
+            raise HTTPException(400, "Choose md, docx or pdf.")
+        t = finished_task(task_id)
+        md = exporter.document_markdown(t)
+        data = md.encode() if format == "md" else exporter.to_docx(md) if format == "docx" else exporter.to_pdf(md)
+        mime, ext = FORMATS[format]
+        return Response(data, media_type=mime,
+                        headers={"Content-Disposition": f'attachment; filename="{exporter.filename(t, ext)}"'})
+
+    def share_urls(token: str) -> list[str]:
+        port = int(cfg.server.get("port", 8765))
+        return [f"http://{ip}:{port}/s/{token}" for ip in _lan_addresses()] or [f"/s/{token}"]
+
+    @app.post("/api/tasks/{task_id}/share", dependencies=dep)
+    async def share_task(task_id: str) -> dict:
+        from ..security import protected_mode
+        if protected_mode(cfg):
+            raise HTTPException(403, "Sharing is off while household security is on.")
+        finished_task(task_id)
+        token = engine.store.share_token(task_id)
+        urls = share_urls(token)
+        return {"url": urls[0], "urls": urls}
+
+    @app.delete("/api/tasks/{task_id}/share", dependencies=dep)
+    async def unshare_task(task_id: str) -> dict:
+        engine.store.stop_sharing(task_id)
+        return {"ok": True}
+
+    def shared(token: str) -> tuple[dict, "Path"]:
+        from pathlib import Path
+        from ..security import protected_mode
+        task_id = engine.store.shared_task_id(token)
+        t = engine.store.get_task(task_id) if task_id and not protected_mode(cfg) else None
+        if not t or t.get("status") != "done":
+            raise HTTPException(404, "This link isn't shared any more.")
+        return t, Path(t.get("output_path") or "")
+
+    @app.get("/s/{token}", response_class=HTMLResponse)
+    async def shared_page(token: str) -> str:
+        t, folder = shared(token)
+        images = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*")
+                        if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".gif")) if folder.is_dir() else []
+        return exporter.share_page(t, images[:12], token)
+
+    @app.get("/s/{token}/file")
+    async def shared_file(token: str, path: str):
+        t, folder = shared(token)
+        try:
+            f = safe_join(folder, path)
+        except ValueError:
+            raise HTTPException(400, "bad path")
+        if not f.is_file() or f.suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+            raise HTTPException(404, "not found")
+        return FileResponse(f)
 
     # ---- compact summary for the tray icon -------------------------------------------------------------
     @app.get("/api/summary", dependencies=dep)

@@ -484,7 +484,7 @@ function msgHtml(m, i) {
       <div class="row" style="margin-top:10px"><button class="sm" data-retry="${i}">${I("refresh")} Try again</button></div>`;
   } else {
     const t = m.task || {};
-    body = `<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}${filesHtml(t.id, m.files)}${detailsHtml(t, p)}`;
+    body = `${routeNoteHtml(p)}<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}${filesHtml(t.id, m.files)}${answerActionsHtml(t)}${detailsHtml(t, p)}`;
   }
   const t = m.task || {};
   const exec = (t.plan && t.plan.executed) || "";
@@ -492,6 +492,36 @@ function msgHtml(m, i) {
   const meta = m.state === "done" ? `<span>· ${p.usage_cost_unknown?"Cost not reconciled":money(t.cost_usd)}</span>` : "";
   return `<div class="msg ai"><div class="body"><div class="msg-head"><span class="who">${esc(label)}</span>${p.provider ? kindBadge(p) : ""}${p.effort ? `<span class="badge">${I("bolt")} ${esc(p.effort)}</span>` : ""}${meta}${where}</div>${body}</div></div>`;
 }
+function routeNoteHtml(p) {
+  const notes = [...(p.warnings || []).filter((w) => /can't make pictures|only makes pictures/.test(w)),
+    ...(p.reasons || []).filter((r) => /answers here through/.test(r))];
+  return notes.length ? `<p class="small muted" style="margin:0 0 8px">${I("info")} ${notes.map(esc).join(" ")}</p>` : "";
+}
+function answerActionsHtml(t) {
+  if (!t || !t.id || t.status !== "done") return "";
+  ANSWERS[t.id] = t.result || "";
+  const dl = (fmt, label) => `<a class="btn sm ghost" href="/api/tasks/${encodeURIComponent(t.id)}/export?format=${fmt}" download>${label}</a>`;
+  return `<div class="row answer-actions" style="margin-top:10px;gap:4px">
+    <button class="sm ghost" data-copy-answer="${esc(t.id)}" title="Copy the answer">${I("copy")} Copy</button>
+    <button class="sm ghost" data-share="${esc(t.id)}" title="Get a link to this answer">${I("external")} Share</button>
+    <span class="muted small" style="margin-left:6px;display:inline-flex;align-items:center;gap:4px">${I("download")} Download</span>${dl("md", "Markdown")}${dl("docx", "Word")}${dl("pdf", "PDF")}</div>`;
+}
+const ANSWERS = {};  // task id -> answer text, for the Copy buttons
+const answerText = (id) => ANSWERS[id];
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-copy-answer]");
+  if (c) { copyText(answerText(c.dataset.copyAnswer) || ""); return; }
+  const s = e.target.closest("[data-share]");
+  if (!s) return;
+  guard(async () => {
+    const id = s.dataset.share;
+    const r = await api(`/api/tasks/${encodeURIComponent(id)}/share`, { method: "POST" });
+    const m = modal({ title: "Share this answer", body: `<p>Anyone with this link can read this answer and its pictures, as long as they're on your home network or your Tailscale.</p>
+      ${copyBox(r.url)}<p class="tiny muted" style="margin-top:8px">The link stays the same until you stop sharing.</p>`,
+      foot: `<button class="ghost danger" id="unshare">Stop sharing</button><button class="primary" data-close>Done</button>` });
+    $("#unshare", m.el).onclick = () => guard(async () => { await api(`/api/tasks/${encodeURIComponent(id)}/share`, { method: "DELETE" }); m.close(); toast("This answer is no longer shared"); });
+  }, s);
+});
 function needsEditsHtml(t) {
   const blocked = /permission|not allowed|wasn't granted|was not granted|blocked/i.test(t.result || "")
     && /\b(writ|sav|creat)/i.test(t.result || "");
@@ -645,7 +675,6 @@ function buildBody(text) {
     tools: ASK.tools, images: ASK.images.map((x) => x.data) };
 }
 const RETRY = /^(please\s+)?(try (it )?again|again|retry|redo( it)?|one more( time)?|another( one)?|do it again|make another( one)?)[.!?]*$/i;
-const oneShot = (m) => m && (m.features.includes("handoff") || (m.features.includes("image_gen") && !m.features.includes("chat")));
 async function send() {
   const ta = $("#prompt");
   const text = (ta ? ta.value : "").trim();
@@ -656,7 +685,6 @@ async function send() {
     body.prompt = lastAi.body.prompt;  // "try again" after a picture: make that picture again
     if (!body.model && lastAi.state !== "failed") body.model = lastAi.plan.provider + ":" + lastAi.plan.model;
   }
-  if (oneShot(ASK.who && modelByKey(ASK.who))) { ASK.who = null; updateComposerLabels(); }
   ASK.busy = true;
   ASK.messages.push({ role: "user", text, images: ASK.images.map((x) => x.data) });
   ASK.draft = ""; ASK.images = [];
@@ -669,7 +697,9 @@ async function send() {
   try { plan = await api("/api/plan", { body }); }
   catch (e) { ASK.messages.push({ role: "ai", state: "failed", error: e.message, body }); ASK.busy = false; renderThread(); return; }
   const over = (plan.warnings || []).find((w) => w.includes("overkill"));
-  if (over || plan.needs_confirmation) { ASK.messages.push({ role: "confirm", plan, body, over }); renderThread(); return; }
+  // An app you picked yourself opens straight away; automatic team runs still ask first.
+  const pickedApp = body.model && !(plan.effective_cost_usd > 0) && (modelByKey(plan.provider + ":" + plan.model) || { features: [] }).features.includes("handoff");
+  if (over || (plan.needs_confirmation && !pickedApp)) { ASK.messages.push({ role: "confirm", plan, body, over }); renderThread(); return; }
   runPlan(body, plan);
 }
 async function runPlan(body, plan) {
@@ -724,7 +754,10 @@ function renderChips() {
 
 function pickWho() {
   const groups = { plan: [], manual: [], free: [], paid: [], off: [] };
+  const SAME_PLAN = { "claude-app:chat": "claude-code", "chatgpt-app:chat": "codex", "grok-app:chat": "grok-build", "chatgpt-app:images": "codex-images" };
+  const answersHere = (m) => SAME_PLAN[m.key] && S.models.some((x) => x.provider === SAME_PLAN[m.key] && x.available);
   for (const m of S.models) {
+    if (m.features.includes("handoff") && answersHere(m)) continue;  // the same plan answers here automatically
     const k = !m.available ? "off" : m.features.includes("handoff") ? "manual" : m.features.includes("cli") ? "plan" : m.price[0] === 0 && m.price[1] === 0 && !m.per_call ? "free" : "paid";
     groups[k].push(m);
   }
@@ -735,7 +768,7 @@ function pickWho() {
   const md = modal({ title: "Who should answer?", wide: true,
     body: `<div class="opt${!ASK.who ? " on" : ""}" data-key="auto"><div class="avatar">${I("spark")}</div><div class="grow"><b>Automatic (recommended)</b>
       <div class="sub">Tazrivo picks the best fit for each task and your spending setting.</div></div></div>
-      ${section("Your plans · answers here automatically", groups.plan)}${section("Free", groups.free)}${section("Pay per use", groups.paid)}${section("Copy-paste to another app · you send it there yourself, for one message", groups.manual)}${section("Not set up yet", groups.off, true)}` });
+      ${section("Your plans · answers here automatically", groups.plan)}${section("Free", groups.free)}${section("Pay per use", groups.paid)}${section("Copy-paste to another app · you send it there yourself", groups.manual)}${section("Not set up yet", groups.off, true)}` });
   $$(".opt[data-key]", md.el).forEach((o) => (o.onclick = () => {
     if (!o.dataset.key) return;
     ASK.who = o.dataset.key === "auto" ? null : o.dataset.key;
@@ -816,7 +849,8 @@ async function renderTask(id) {
       <button class="sm" id="again">${I("refresh")} Ask again</button><button class="sm primary" id="cont">${I("chat")} Continue this chat</button></div>
     <div class="msg user"><div class="bubble">${esc(t.prompt)}</div></div>
     <div class="msg ai"><div class="body"><div class="msg-head"><span class="who">${esc(p.model_label || "")}</span>${p.provider ? kindBadge(p) : ""}<span>· ${p.usage_cost_unknown?"Cost not reconciled":money(t.cost_usd)} · ${ago(t.ts)}</span></div>
-      ${t.status === "failed" ? `<div class="alert critical">${I("alert")}<div class="m" style="white-space:pre-wrap">${esc(t.error)}</div></div>` : `<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}`}
+      ${t.status === "failed" ? `<div class="alert critical">${I("alert")}<div class="m" style="white-space:pre-wrap">${esc(t.error)}</div></div>` : `${routeNoteHtml(p)}<div class="md">${md(t.result, t)}</div>${needsEditsHtml(t)}`}
+      ${t.status === "done" ? answerActionsHtml(t) : ""}
       ${t.status === "waiting" ? handoffHtml(t) : ""}
       ${filesHtml(t.id, files)}${detailsHtml(t, p)}</div></div>`;
   $("#again").onclick = () => { ASK.draft = t.prompt; location.hash = "#ask"; };
