@@ -222,7 +222,7 @@ def run_tray(config) -> None:
         pystray.MenuItem("Open output folder", lambda *_: open_path(str(config.output_dir))),
         pystray.MenuItem("Change setup…", lambda *_: open_setup()),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit Tazrivo", lambda icon, _: (icon.stop(), _stop_loop())),
+        pystray.MenuItem("Quit Tazrivo", lambda icon, _: quit_all(icon)),
     )
     if os_family() == "macos":
         # Menu-bar only: no Dock icon for this background process (the app window has its own).
@@ -259,6 +259,15 @@ def run_tray(config) -> None:
         if loop and stop_event:
             loop.call_soon_threadsafe(stop_event.set)
 
+    def quit_all(icon) -> None:
+        """Quit means quit: the agent, Laith and the app window stop, and nothing starts them again."""
+        loop_holder["quit"] = True
+        _stop_loop()
+        from .window import close_existing
+        with contextlib.suppress(Exception):
+            close_existing()
+        icon.stop()
+
     def background() -> None:
         nonlocal stop_event
         loop = asyncio.new_event_loop()
@@ -282,5 +291,12 @@ def run_tray(config) -> None:
 
         loop.run_until_complete(main())
 
-    threading.Thread(target=background, name="switchboard-bg", daemon=True).start()
+    bg = threading.Thread(target=background, name="switchboard-bg", daemon=True)
+    bg.start()
     icon.run()
+    if loop_holder.get("quit"):
+        bg.join(timeout=15)  # let the agent and Laith stop before this process ends
+        if os_family() == "macos":
+            from .service import mac_quit
+            with contextlib.suppress(Exception):
+                mac_quit("tray")

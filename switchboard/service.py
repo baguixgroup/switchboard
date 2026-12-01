@@ -62,17 +62,18 @@ def _plist_path(kind: str) -> Path:
     return Path.home() / "Library/LaunchAgents" / f"com.switchboard.{kind}.plist"
 
 
-def _mac_install(kind: str) -> str:
+OLD_KEEPALIVE = "<key>KeepAlive</key><true/>"  # earlier installs: launchd restarted even a deliberate Quit
+
+
+def _mac_plist(kind: str) -> str:
     label = f"com.switchboard.{kind}"
-    plist = _plist_path(kind)
-    plist.parent.mkdir(parents=True, exist_ok=True)
     args = "\n".join(f"    <string>{a}</string>" for a in _argv(kind))
     env = ""
     if os.environ.get("SWITCHBOARD_HOME"):
         env = (f"  <key>EnvironmentVariables</key><dict><key>SWITCHBOARD_HOME</key>"
                f"<string>{os.environ['SWITCHBOARD_HOME']}</string></dict>\n")
     gui = kind == "tray"
-    plist.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>{label}</string>
@@ -80,14 +81,33 @@ def _mac_install(kind: str) -> str:
 {args}
   </array>
 {env}  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>10</integer>
   <key>ProcessType</key><string>{'Interactive' if gui else 'Background'}</string>
 {'  <key>LimitLoadToSessionType</key><string>Aqua</string>' + chr(10) if gui else ''}</dict></plist>
-""", encoding="utf-8")
+"""
+
+
+def _mac_install(kind: str) -> str:
+    label = f"com.switchboard.{kind}"
+    plist = _plist_path(kind)
+    plist.parent.mkdir(parents=True, exist_ok=True)
+    plist.write_text(_mac_plist(kind), encoding="utf-8")  # restarted after a crash, never after Quit
     uid = os.getuid()
     _run(["launchctl", "bootout", f"gui/{uid}", str(plist)], check=False)
     _run(["launchctl", "bootstrap", f"gui/{uid}", str(plist)])
     return f"macOS: {label} starts at login (started now)."
+
+
+def mac_quit(kind: str = "tray") -> None:
+    """Quit for real: launchd must not start it again until the next login or until you open Tazrivo.
+
+    Unloading the job also covers older installs, whose loaded job still says "always keep alive";
+    their file is rewritten so the next login uses the new rule. Unloading ends this process."""
+    plist = _plist_path(kind)
+    if plist.exists() and OLD_KEEPALIVE in plist.read_text(encoding="utf-8"):
+        plist.write_text(_mac_plist(kind), encoding="utf-8")
+    _run(["launchctl", "bootout", f"gui/{os.getuid()}/com.switchboard.{kind}"], check=False)
 
 
 def _mac_remove(kind: str) -> None:

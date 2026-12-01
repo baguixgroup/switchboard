@@ -41,6 +41,14 @@ def _focus_existing(page=None) -> bool:
     return False
 
 
+def close_existing() -> bool:
+    """Close the open app window, if any (Quit Tazrivo in the menu bar quits everything)."""
+    with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", FOCUS_PORT), timeout=1) as s:
+        s.sendall(json.dumps({'action':'quit'}).encode()+b'\n')
+        return True
+    return False
+
+
 def _listen_for_focus(window,base_url) -> None:
     try:
         srv = socket.socket()
@@ -59,9 +67,12 @@ def _listen_for_focus(window,base_url) -> None:
             with conn:
                 data=conn.recv(2048)
                 try:
-                    request=json.loads(data);show=request.get('action')=='show';page=valid_page(request.get('page'))
-                except (ValueError,TypeError,AttributeError):show=data.startswith(b'show');page=None
-                if show:
+                    request=json.loads(data);action=request.get('action');page=valid_page(request.get('page'))
+                except (ValueError,TypeError,AttributeError):action='show' if data.startswith(b'show') else None;page=None
+                if action=='quit':
+                    with contextlib.suppress(Exception):window.destroy()
+                    return
+                if action=='show':
                     with contextlib.suppress(Exception):
                         if page:window.load_url(base_url.split('#')[0].rstrip('/')+'/'+page)
                         window.restore()

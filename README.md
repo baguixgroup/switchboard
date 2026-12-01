@@ -54,7 +54,7 @@ available in a browser for the Pi and other connected devices. No terminal is ne
 
 | Where | How |
 |---|---|
-| **Your Windows PC or Mac** (with the agent) | Click the **Tazrivo icon** in the system tray / menu bar, then **Open Tazrivo**. It opens the native Tazrivo window, connected through the local agent. The browser dashboard at `http://localhost:8766` is also available and needs no token |
+| **Your Windows PC or Mac** (with the agent) | Click the **Tazrivo icon** in the system tray / menu bar, then **Open Tazrivo**. It opens the native Tazrivo window, connected through the local agent. The browser dashboard at `http://localhost:8766` is also available and needs no token. **Quit Tazrivo** in that menu stops the agent, Laith and the window; it stays off until you log in again or open Tazrivo (it only restarts on its own after a crash) |
 | **The hub itself** | `http://localhost:8765` |
 | **Phone, tablet, any other device at home** | `http://<pi-ip>:8765` (the Pi installer prints it). Enter the token once (*Settings → About* shows it). On iPhone: Share → *Add to Home Screen*; on Android: menu → *Install app / Add to Home screen* |
 | **Away from home** | Install [Tailscale](https://tailscale.com) on the Pi and your phone/laptop, then open the Pi's Tailscale address. Never port-forward 8765 on your router |
