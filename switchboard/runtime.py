@@ -51,6 +51,11 @@ def mac_app_dirs() -> list[Path]:
     return [Path("/Applications"), Path.home() / "Applications"]
 
 
+def unix_system_dirs() -> list[str]:
+    """System program folders a background launch on macOS/Linux may be missing from PATH."""
+    return ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
+
+
 def refresh_path() -> str:
     """Refresh at startup AND before detection/launch, including installs made after this app started."""
     fam = os_family()
@@ -64,7 +69,7 @@ def refresh_path() -> str:
                   str(node_root())]
         extra += [os.environ.get(k, "") for k in ("NVM_SYMLINK", "NVM_HOME", "VOLTA_HOME")]
     else:
-        extra += ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", str(node_root() / "bin")]
+        extra += unix_system_dirs() + [str(node_root() / "bin")]
         extra += _versions(str(home / ".nvm/versions/node/*/bin"))
         extra += _versions(str(home / ".local/share/fnm/node-versions/*/installation/bin"))
         extra += _versions(str(home / "Library/Application Support/fnm/node-versions/*/installation/bin"))
