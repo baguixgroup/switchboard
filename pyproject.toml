@@ -27,7 +27,8 @@ voice = ["sherpa-onnx==2.0.2", "numpy>=2,<3"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.scripts]
-tazrivo = "switchboard.cli:main"
+tiwizi = "switchboard.cli:main"
+tazrivo = "switchboard.cli:main"  # earlier name, still works
 switchboard = "switchboard.cli:main"
 
 [tool.setuptools.packages.find]

@@ -1,4 +1,4 @@
-"""Start Tazrivo automatically at login.
+"""Start Tiwizi automatically at login.
 
 Windows: Task Scheduler.  macOS: launchd.  Linux/Pi: systemd --user.
 On Windows and macOS (when the tray extras are installed) an agent runs inside the tray icon app,
@@ -99,6 +99,29 @@ def _mac_install(kind: str) -> str:
     return f"macOS: {label} starts at login (started now)."
 
 
+def _outer_app(path: str) -> Path | None:
+    apps = [p for p in Path(path).parents if p.suffix == ".app"]
+    return apps[-1] if apps else None
+
+
+def mac_moved_app() -> Path | None:
+    """An older app that a login item still starts, e.g. Tazrivo.app after you installed Tiwizi.app."""
+    import plistlib
+
+    if os_family() != "macos" or not is_frozen():
+        return None
+    here = _outer_app(sys.executable)
+    for kind in COMMAND:
+        try:
+            program = plistlib.loads(_plist_path(kind).read_bytes())["ProgramArguments"][0]
+        except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
+            continue
+        old = _outer_app(program)
+        if old and here and old != here:
+            return old
+    return None
+
+
 def _mac_remove(kind: str) -> None:
     plist = _plist_path(kind)
     _run(["launchctl", "bootout", f"gui/{os.getuid()}", str(plist)], check=False)
@@ -112,7 +135,7 @@ def _linux_install(kind: str) -> str:
     unit = unit_dir / f"switchboard-{kind}.service"
     env = f"Environment=SWITCHBOARD_HOME={os.environ['SWITCHBOARD_HOME']}\n" if os.environ.get("SWITCHBOARD_HOME") else ""
     unit.write_text(f"""[Unit]
-Description=Tazrivo {kind}
+Description=Tiwizi {kind}
 After=network-online.target
 Wants=network-online.target
 
@@ -143,7 +166,7 @@ def install(role: str) -> str:
     do = {"windows": _win_install, "macos": _mac_install}.get(fam, _linux_install)
     msgs = [do(kind) for kind in _plan(role)]
     if role == "agent" and "tray" in _plan(role):
-        msgs.append("The agent runs inside the tray icon: look for the Tazrivo icon in your "
+        msgs.append("The agent runs inside the tray icon: look for the Tiwizi icon in your "
                     + ("system tray." if fam == "windows" else "menu bar."))
     return "\n".join(msgs)
 
@@ -153,4 +176,4 @@ def uninstall(role: str) -> str:
     undo = {"windows": _win_remove, "macos": _mac_remove}.get(fam, _linux_remove)
     for kind in {"hub", "agent", "tray"} if role == "hub" else {"agent", "tray"}:
         undo(kind)
-    return "Removed Tazrivo's start-at-login entries."
+    return "Removed Tiwizi's start-at-login entries."

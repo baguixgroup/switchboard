@@ -38,14 +38,14 @@ window.createLaithVoice=function({send,portrait}){
         body:options.json!==undefined?JSON.stringify(options.json):options.body,signal:controller.signal});
       if(options.audio&&response.ok)return await response.arrayBuffer();
       const data=await response.json().catch(()=>({}));
-      if(!response.ok)throw Error(data.detail||'Local speech is unavailable. Update Tazrivo on this computer.');
+      if(!response.ok)throw Error(data.detail||'Local speech is unavailable. Update Tiwizi on this computer.');
       return data;
     }catch(error){if(timedOut)throw Error('Speech took too long to respond. Check the connection, then try again.');throw error;}
     finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort);}
   }
   async function ensureReady(mode){
     const data=await request('status');if(data.ready)return true;
-    if(!data.available)throw Error('This app needs the current Tazrivo voice update.');
+    if(!data.available)throw Error('This app needs the current Tiwizi voice update.');
     return new Promise(resolve=>{
       let closed=false,timer;
       const m=modal({title:'Set up speech once',body:`<p>Download a ${Math.ceil(data.download_bytes/1000000)} MB speech model to <b>${esc(data.node)}</b>. Dictation then runs there without an API key or per-minute transcription charge.</p><p class="small muted">Your recordings are processed in memory and are not saved. Voice chat sends the recognized words using your selected chat plan and existing approval settings.</p><p id="speechSetupStatus" role="status">${esc(data.error||'')}</p>`,foot:'<button data-close>Cancel</button><button id="speechDownload" class="primary">Download speech model</button>',onClose:()=>{closed=true;clearTimeout(timer);resolve(false);}});
@@ -107,7 +107,7 @@ window.createLaithVoice=function({send,portrait}){
     return el;
   }
   function level(session,value){session.panel?.style.setProperty('--voice-level',Math.min(1,value*12));}
-  function errorText(error){return error.name==='NotAllowedError'?'Microphone access was denied. Allow Tazrivo in your microphone settings, then try again.':error.name==='NotFoundError'?'No microphone was found. Connect one and try again.':error.name==='NotReadableError'?'The microphone is busy. Close the other recording app and try again.':error.message;}
+  function errorText(error){return error.name==='NotAllowedError'?'Microphone access was denied. Allow Tiwizi in your microphone settings, then try again.':error.name==='NotFoundError'?'No microphone was found. Connect one and try again.':error.name==='NotReadableError'?'The microphone is busy. Close the other recording app and try again.':error.message;}
   async function dictate(){
     if(active?.mode==='dictation'){await active.finish?.();return;}
     if(active)stop();

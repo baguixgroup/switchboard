@@ -66,20 +66,20 @@ def is_frozen() -> bool:
 
 
 def self_command(*args: str, gui: bool = False) -> list[str]:
-    """argv that runs this Tazrivo with `args`, from source or from the packaged app.
+    """argv that runs this Tiwizi with `args`, from source or from the packaged app.
 
-    gui=True picks the window-less program on Windows (Tazrivo.exe, no console flash) for
+    gui=True picks the window-less program on Windows (Tiwizi.exe, no console flash) for
     background services; terminal use and MCP stdio servers need the console one.
     """
     if not is_frozen():
         return [sys.executable, "-m", "switchboard", *args]
     exe = Path(sys.executable)
     if os_family() == 'macos' and exe.name == 'Laith' and len(exe.parents)>4 and exe.parents[3].name=='Helpers':
-        for name in ('Tazrivo','Switchboard'):
+        for name in ('Tiwizi','Tazrivo','Switchboard'):  # current name, then earlier ones
             main=exe.parents[4]/'MacOS'/name
             if main.exists():exe=main;break
     if os_family() == "windows":
-        names = ('Tazrivo.exe','Switchboard.exe') if gui else ('tazrivo-cli.exe','switchboard-cli.exe')
+        names = ('Tiwizi.exe','Tazrivo.exe','Switchboard.exe') if gui else ('tiwizi-cli.exe','tazrivo-cli.exe','switchboard-cli.exe')
         for name in names:
             want=exe.with_name(name)
             if want.exists():exe=want;break

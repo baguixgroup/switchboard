@@ -78,7 +78,7 @@ def document_markdown(task: dict) -> str:
     prompt = (task.get("prompt") or "").strip()
     asked = "\n".join("> " + line for line in prompt.splitlines()) + "\n\n" if prompt and prompt != title(task) else ""
     return (f"# {title(task)}\n\n{asked}{task.get('result') or ''}\n\n"
-            f"---\n\n*{who + ' · ' if who else ''}{when} · Tazrivo*\n")
+            f"---\n\n*{who + ' · ' if who else ''}{when} · Tiwizi*\n")
 
 
 def title(task: dict) -> str:
@@ -297,4 +297,4 @@ pre{{background:var(--code);padding:12px;border-radius:10px;overflow-x:auto;font
 img{{max-width:100%;border-radius:12px;margin-top:14px;display:block}} footer{{color:var(--muted);font-size:13px;margin-top:16px}}
 </style></head><body><main><h1 style="font-size:22px">{html.escape(title(task))}</h1>
 {asked}<div class="a">{"".join(parts)}{imgs}</div>
-<footer>Shared from Tazrivo{" · " + html.escape(who) if who else ""} · {when}</footer></main></body></html>"""
+<footer>Shared from Tiwizi{" · " + html.escape(who) if who else ""} · {when}</footer></main></body></html>"""

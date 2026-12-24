@@ -29,7 +29,7 @@ The local design still needs a distinction between parent administration, child 
 ### Evidence baseline
 
 - Checkout: `/Users/hicham/Switchboard/repo`; `main` at `28d48ecd216be0db2edfe2441f5e0adb1026656e`. Origin: `baguixgroup/switchboard`. No remote fetch was performed.
-- Application: `switchboard-ai` 0.10.0, Tazrivo branding; Python/FastAPI/Uvicorn, SQLite, API/CLI/manual-handoff providers, MCP, agents, Studio, Laith and media capabilities.
+- Application: `switchboard-ai` 0.10.0, Tiwizi branding; Python/FastAPI/Uvicorn, SQLite, API/CLI/manual-handoff providers, MCP, agents, Studio, Laith and media capabilities.
 - Worktree before revision: only the previous untracked assessment document. This revision changes that document only, retaining its filename so the existing review link continues working.
 - Source observations and isolated synthetic tests describe this revision of the repository. They do not establish which binary/configuration is installed on the Pi.
 - Owner supplied Pi address `10.0.0.17`. Existing SSH configuration maps alias `pi` to it. Read-only SSH with existing keys and strict host-key checking failed with “Host is down.” Separate TCP attempts to ports 22 and 8765 returned the same result. No credentials, real conversations or live settings were retrieved; no remote command executed.

@@ -91,10 +91,10 @@ class TrayState:
     @property
     def tooltip(self) -> str:
         if self.error or not self.summary:
-            return "Tazrivo: hub not reachable"
+            return "Tiwizi: hub not reachable"
         c = self.summary.get("counts") or {}
         n = (c.get("critical") or 0) + (c.get("warning") or 0)
-        return f"Tazrivo: {n} alert{'s' if n != 1 else ''}" if n else "Tazrivo: all good"
+        return f"Tiwizi: {n} alert{'s' if n != 1 else ''}" if n else "Tiwizi: all good"
 
     @property
     def status_line(self) -> str:
@@ -211,7 +211,7 @@ def run_tray(config) -> None:
         except Exception:log.exception('desktop Laith action failed')
 
     menu = pystray.Menu(
-        pystray.MenuItem("Open Tazrivo", lambda *_: open_app(url), default=True),
+        pystray.MenuItem("Open Tiwizi", lambda *_: open_app(url), default=True),
         pystray.MenuItem('Show Laith',lambda *_:pet_action('show')),
         pystray.MenuItem('Talk to Laith',lambda *_:pet_action('panel')),
         pystray.MenuItem('Hide Laith',lambda *_:pet_action('hide')),
@@ -222,7 +222,7 @@ def run_tray(config) -> None:
         pystray.MenuItem("Open output folder", lambda *_: open_path(str(config.output_dir))),
         pystray.MenuItem("Change setup…", lambda *_: open_setup()),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit Tazrivo" + (" and its hub" if config.role == "hub" else ""), lambda icon, _: quit_all(icon)),
+        pystray.MenuItem("Quit Tiwizi" + (" and its hub" if config.role == "hub" else ""), lambda icon, _: quit_all(icon)),
     )
     if os_family() == "macos":
         # Menu-bar only: no Dock icon for this background process (the app window has its own).
@@ -232,7 +232,7 @@ def run_tray(config) -> None:
             NSApplication.sharedApplication().setActivationPolicy_(NSApplicationActivationPolicyAccessory)
         except Exception:  # noqa: BLE001
             log.debug("could not hide the Dock icon", exc_info=True)
-    icon = pystray.Icon("switchboard", make_icon(64, "off"), "Tazrivo", menu)
+    icon = pystray.Icon("switchboard", make_icon(64, "off"), "Tiwizi", menu)
     if os_family() == 'macos':
         try:
             from AppKit import NSApplication
@@ -252,7 +252,7 @@ def run_tray(config) -> None:
         except Exception as exc:
             log.debug("tray update failed: %s", exc)
         for a in state.new_alerts():
-            desktop_notify(icon, "Tazrivo", a["title"])
+            desktop_notify(icon, "Tiwizi", a["title"])
 
     def _stop_loop() -> None:
         loop = loop_holder.get("loop")
@@ -260,7 +260,7 @@ def run_tray(config) -> None:
             loop.call_soon_threadsafe(stop_event.set)
 
     def quit_all(icon) -> None:
-        """Quit means quit: every Tazrivo window, Laith and the agent stop, and nothing starts them again."""
+        """Quit means quit: every Tiwizi window, Laith and the agent stop, and nothing starts them again."""
         loop_holder["quit"] = True
         _stop_loop()
         from .window import close_existing

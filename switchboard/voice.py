@@ -57,7 +57,7 @@ class LocalVoice:
         if not self.speech_available():raise ValueError('No device voice is installed. Use a browser voice, or install espeak-ng on the hub.')
         if not self._speech_lock.acquire(blocking=False):raise ValueError('A voice reply is already being prepared. Try again in a moment.')
         try:
-            with tempfile.TemporaryDirectory(prefix='tazrivo-speech-') as folder:
+            with tempfile.TemporaryDirectory(prefix='tiwizi-speech-') as folder:
                 target=Path(folder)/'reply.wav'
                 if sys.platform=='darwin':
                     source=Path(folder)/'reply.aiff';args=['/usr/bin/say','-f','-','-o',str(source)]
@@ -105,7 +105,7 @@ try {
                     from .runtime import grant_node_user_access
                     grant_node_user_access(self.folder)
                 return self.status()
-            if not self.status()['available']:raise ValueError('This installation is missing its speech runtime. Install the current Tazrivo desktop update.')
+            if not self.status()['available']:raise ValueError('This installation is missing its speech runtime. Install the current Tiwizi desktop update.')
             self.progress.update(state='downloading', received=0, error='')
             self.folder.parent.mkdir(parents=True, exist_ok=True)
             stage = Path(tempfile.mkdtemp(prefix='.speech-', dir=self.folder.parent))
