@@ -1,4 +1,4 @@
-"""Quit Tazrivo means quit: macOS must not start the menu-bar app again, and the app window closes too."""
+"""Quit Tiwizi means quit: macOS must not start the menu-bar app again, and the app window closes too."""
 import os
 import subprocess
 import sys
@@ -21,7 +21,7 @@ def test_login_item_restarts_after_a_crash_but_not_after_quit():
     assert plistlib.loads(plist.encode())["KeepAlive"] == {"SuccessfulExit": False}
 
 
-APP = "/Applications/Tazrivo.app/Contents/MacOS/Tazrivo"
+APP = "/Applications/Tiwizi.app/Contents/MacOS/Tiwizi"
 
 
 def test_quit_stops_every_instance_on_a_mac(tmp_path, monkeypatch):
@@ -35,9 +35,9 @@ def test_quit_stops_every_instance_on_a_mac(tmp_path, monkeypatch):
         (me, APP + " tray --service"),
         (101, APP + " launch"),                                   # the app window
         (102, APP + " launch --page #laith"),                     # a second window
-        (103, "/Applications/Tazrivo.app/Contents/Helpers/Laith.app/Contents/MacOS/Laith --home /x"),
+        (103, "/Applications/Tiwizi.app/Contents/Helpers/Laith.app/Contents/MacOS/Laith --home /x"),
         (104, APP + " agent"),                                    # started by hand
-        (201, "/Applications/Tazrivo.app.old/Contents/MacOS/Tazrivo tray"),
+        (201, "/Applications/Tiwizi.app.old/Contents/MacOS/Tiwizi tray"),
         (202, "/Applications/Claude.app/Contents/MacOS/Claude"),
         (203, "/usr/bin/python3 -m http.server"),
     ])

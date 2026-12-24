@@ -1,8 +1,8 @@
-"""Quit Tazrivo on this computer: every window, Laith, the menu-bar app, the agent and a hub, all at once.
+"""Quit Tiwizi on this computer: every window, Laith, the menu-bar app, the agent and a hub, all at once.
 
-Nothing starts them again until you log in or open Tazrivo. Only this Tazrivo's own programs are stopped:
-processes of the current user whose program is inside the Tazrivo app (or, from source, this Python's
-`-m switchboard` / `tazrivo` commands).
+Nothing starts them again until you log in or open Tiwizi. Only this Tiwizi's own programs are stopped:
+processes of the current user whose program is inside the Tiwizi app (or, from source, this Python's
+`-m switchboard` / `tiwizi` / `tazrivo` commands).
 """
 from __future__ import annotations
 
@@ -20,17 +20,17 @@ KINDS = ("hub", "agent", "tray")
 
 
 def _markers() -> list[str]:
-    """Command-line beginnings that identify this Tazrivo's programs."""
+    """Command-line beginnings that identify this Tiwizi's programs."""
     exe = Path(sys.executable)
     if is_frozen():
         if os_family() == "macos":
             apps = [p for p in exe.parents if p.suffix == ".app"]
-            return [str(apps[-1]) + "/"] if apps else [str(exe.parent) + "/"]  # Tazrivo.app, Laith.app inside it
+            return [str(apps[-1]) + "/"] if apps else [str(exe.parent) + "/"]  # Tiwizi.app, Laith.app inside it
         return [str(exe.parent) + os.sep]
     found = [f"{sys.executable} -m switchboard"]
     if os_family() == "windows":
         found.append(f"{exe.with_name('pythonw.exe')} -m switchboard")  # background services run without a console
-    for name in ("tazrivo", "switchboard", "tazrivo.exe", "switchboard.exe"):
+    for name in ("tiwizi", "tazrivo", "switchboard", "tiwizi.exe", "tazrivo.exe", "switchboard.exe"):
         script = exe.parent / name
         if script.exists():
             found.append(str(script))
@@ -100,7 +100,7 @@ def _stop(pids: list[int]) -> None:
 
 
 def quit_everything(config=None) -> dict:
-    """Stop every Tazrivo program on this computer. If launchd started this one, unloading it ends it last."""
+    """Stop every Tiwizi program on this computer. If launchd started this one, unloading it ends it last."""
     from . import service
 
     if config is not None:  # ask nicely first

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build tazrivo_<version>_<arch>.deb for Raspberry Pi OS / Debian / Ubuntu (Python included).
+# Build tiwizi_<version>_<arch>.deb for Raspberry Pi OS / Debian / Ubuntu (Python included).
 #   bash packaging/linux/build-deb.sh
 # Build on the oldest system you want to support (the app needs that glibc or newer): Raspberry Pi OS
 # Bullseye builds run on Bullseye, Bookworm and Trixie. Needs: uv or Python 3.11+, dpkg-deb.
@@ -27,21 +27,22 @@ rm -rf "$PKG"
 mkdir -p "$PKG/DEBIAN" "$PKG/opt" "$PKG/usr/bin"
 cp -a dist/switchboard "$PKG/opt/switchboard"
 ln -s /opt/switchboard/switchboard "$PKG/usr/bin/switchboard"
+ln -s /opt/switchboard/tiwizi "$PKG/usr/bin/tiwizi"
 ln -s /opt/switchboard/tazrivo "$PKG/usr/bin/tazrivo"
 SIZE="$(du -sk "$PKG/opt" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: switchboard
 Version: $VERSION
 Architecture: $ARCH
-Maintainer: Tazrivo <noreply@switchboard.local>
+Maintainer: Tiwizi <noreply@switchboard.local>
 Installed-Size: $SIZE
 Depends: libc6
 Recommends: git, rsync, openssh-client, espeak-ng
 Section: utils
 Priority: optional
 Homepage: https://github.com/baguixgroup/switchboard
-Description: Tazrivo - one control plane for your AI models, credits, tools and machines
- Runs the Tazrivo hub (dashboard, router, credit ledger) or an agent that
+Description: Tiwizi - one control plane for your AI models, credits, tools and machines
+ Runs the Tiwizi hub (dashboard, router, credit ledger) or an agent that
  connects this computer to your hub. Python is included.
 EOF
 cat > "$PKG/DEBIAN/postinst" <<'EOF'
@@ -50,8 +51,8 @@ set -e
 if [ "$1" = "configure" ]; then
   U="${SUDO_USER:-}"
   echo
-  echo "Tazrivo is installed. Set it up as your normal user (not root):"
-  echo "    tazrivo setup"
+  echo "Tiwizi is installed. Set it up as your normal user (not root):"
+  echo "    tiwizi setup"
   echo "It asks whether this computer is your hub or connects to one, then starts by itself at boot."
   if [ -n "$U" ] && command -v loginctl >/dev/null 2>&1; then
     loginctl enable-linger "$U" 2>/dev/null || true  # keep it running when nobody is logged in
@@ -68,5 +69,5 @@ fi
 EOF
 chmod 0755 "$PKG/DEBIAN/postinst"
 mkdir -p dist
-dpkg-deb --build --root-owner-group "$PKG" "dist/tazrivo_${VERSION}_${ARCH}.deb" >/dev/null
-echo "Built dist/tazrivo_${VERSION}_${ARCH}.deb"
+dpkg-deb --build --root-owner-group "$PKG" "dist/tiwizi_${VERSION}_${ARCH}.deb" >/dev/null
+echo "Built dist/tiwizi_${VERSION}_${ARCH}.deb"

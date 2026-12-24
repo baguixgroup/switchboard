@@ -49,7 +49,7 @@ REQUIRED_QUALITY = {1: 4.0, 2: 5.5, 3: 7.0, 4: 8.5, 5: 9.5}
 EFFORT_BY_COMPLEXITY = {1: "low", 2: "low", 3: "medium", 4: "high", 5: "xhigh"}
 MODE_WEIGHTS = {"balanced": (2.0, 1.0), "best": (3.0, 0.25), "cheapest": (1.0, 3.0)}
 BILLING = ("plans_only", "plans_first", "any")
-# Copy-paste app routes, and the plan app that answers inside Tazrivo on the same subscription.
+# Copy-paste app routes, and the plan app that answers inside Tiwizi on the same subscription.
 SAME_PLAN_AUTOMATIC = {("claude-app", "chat"): "claude-code", ("chatgpt-app", "chat"): "codex",
                        ("grok-app", "chat"): "grok-build", ("chatgpt-app", "images"): "codex-images"}
 PLAN_BONUS = 4.0

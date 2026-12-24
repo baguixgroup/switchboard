@@ -1,8 +1,8 @@
-"""Tazrivo's Converge mark, shared by vector assets and native app icons."""
+"""Tiwizi's Converge mark, shared by vector assets and native app icons."""
 from __future__ import annotations
 import re
 
-NAME = 'Tazrivo'
+NAME = 'Tiwizi'
 GREEN = '#173D35'
 COPPER = '#C87845'
 IVORY = '#F8F5ED'
@@ -20,7 +20,7 @@ def mark_svg(*, app_icon=False, monochrome=False, light=False):
     background = f'<rect width="256" height="256" rx="55" fill="{GREEN}"/>' if app_icon else ''
     transform = ' transform="translate(28.16 28.16) scale(.78)"' if app_icon else ''
     paths = ''.join(f'<path d="{path}" fill="{color}"/>' for path, color in zip(PATHS, colors))
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Tazrivo Converge mark">{background}<g{transform}>{paths}</g></svg>\n'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Tiwizi Converge mark">{background}<g{transform}>{paths}</g></svg>\n'
 
 
 def _polygon(path):

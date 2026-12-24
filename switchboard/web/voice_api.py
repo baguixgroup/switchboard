@@ -20,7 +20,7 @@ class VoiceAPI:
     def __init__(self, config):self.voice=LocalVoice(config); self.setup=None
 
     async def handle(self, request):
-        if not same_origin(request):return JSONResponse({'detail':'Open voice from this Tazrivo workspace.'},403)
+        if not same_origin(request):return JSONResponse({'detail':'Open voice from this Tiwizi workspace.'},403)
         path=request.url.path.rsplit('/',1)[-1]
         if path=='status' and request.method=='GET':return JSONResponse(self.voice.status(),headers={'Cache-Control':'no-store'})
         if request.method!='POST':return JSONResponse({'detail':'Method not allowed.'},405)
@@ -32,7 +32,7 @@ class VoiceAPI:
                 if len(data)>limit:return JSONResponse({'detail':'Recording or request is too large.'},413)
             if path=='setup':
                 if json.loads(data).get('confirm') is not True:raise ValueError('Confirm the local speech download first.')
-                if not self.voice.status()['available']:return JSONResponse({'detail':'Update Tazrivo to include its local speech runtime.'},503)
+                if not self.voice.status()['available']:return JSONResponse({'detail':'Update Tiwizi to include its local speech runtime.'},503)
                 if self.setup is None or self.setup.done():
                     async def install():
                         try:await asyncio.to_thread(self.voice.install)

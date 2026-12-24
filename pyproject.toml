@@ -27,6 +27,7 @@ voice = ["sherpa-onnx==2.0.2", "numpy>=2,<3"]
 dev = ["pytest>=8", "pytest-asyncio>=0.23"]
 
 [project.scripts]
+tiwizi = "switchboard.cli:main"
 tazrivo = "switchboard.cli:main"
 switchboard = "switchboard.cli:main"
 

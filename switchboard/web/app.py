@@ -141,7 +141,7 @@ def create_app(engine) -> FastAPI:
         sched.cancel()
         await engine.close()
 
-    app = FastAPI(title="Tazrivo", version=__version__, lifespan=lifespan,
+    app = FastAPI(title="Tiwizi", version=__version__, lifespan=lifespan,
                   **({"docs_url": None, "redoc_url": None, "openapi_url": None} if engine.security.enabled else {}))
 
     @app.middleware("http")
@@ -193,7 +193,7 @@ def create_app(engine) -> FastAPI:
         supplied = request.headers.get("authorization", "").removeprefix("Bearer ").strip() \
             or request.cookies.get("sb_token", "") or request.query_params.get("token", "")
         if not token or not supplied or not hmac.compare_digest(supplied, token):
-            raise HTTPException(401, "Missing or wrong Tazrivo token")
+            raise HTTPException(401, "Missing or wrong Tiwizi token")
 
     # ---- dashboard ------------------------------------------------------------------
     static = resources.files("switchboard").joinpath("web", "static")
