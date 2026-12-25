@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build tiwizi_<version>_<arch>.deb for Raspberry Pi OS / Debian / Ubuntu (Python included).
 #   bash packaging/linux/build-deb.sh
-# Build on the oldest system you want to support (the app needs that glibc or newer): Raspberry Pi OS
-# Bullseye builds run on Bullseye, Bookworm and Trixie. Needs: uv or Python 3.11+, dpkg-deb.
+# Build on the oldest system you want to support (the app needs that glibc or newer). Release builds
+# use Debian 13 Trixie, so they run on Raspberry Pi OS / Debian 13 and newer. Needs: uv or Python 3.11+, dpkg-deb.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
