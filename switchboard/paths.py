@@ -65,6 +65,20 @@ def is_frozen() -> bool:
     return bool(getattr(sys, "frozen", False))
 
 
+def appimage() -> Path | None:
+    """The .AppImage file this Tiwizi runs from, or None.
+
+    An AppImage runs from a folder it mounts for that launch only, so anything that starts Tiwizi
+    later (login service, MCP configs in other apps) must name the .AppImage file instead.
+    """
+    file, mount = os.environ.get("APPIMAGE", ""), os.environ.get("APPDIR", "")
+    if not (file and mount and is_frozen() and os_family() == "linux"):
+        return None
+    if not Path(sys.executable).resolve().is_relative_to(Path(mount).resolve()):
+        return None  # another program started from inside some AppImage
+    return Path(file) if Path(file).is_file() else None
+
+
 def self_command(*args: str, gui: bool = False) -> list[str]:
     """argv that runs this Tiwizi with `args`, from source or from the packaged app.
 
@@ -83,4 +97,7 @@ def self_command(*args: str, gui: bool = False) -> list[str]:
         for name in names:
             want=exe.with_name(name)
             if want.exists():exe=want;break
+    image = appimage()
+    if image:
+        exe = image
     return [str(exe), *args]

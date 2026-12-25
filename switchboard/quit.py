@@ -8,13 +8,14 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-from .paths import is_frozen, os_family
+from .paths import appimage, is_frozen, os_family
 
 KINDS = ("hub", "agent", "tray")
 
@@ -37,12 +38,22 @@ def _markers() -> list[str]:
     return found
 
 
-def _ours(command: str, markers: list[str]) -> bool:
+def _appimage_program() -> str:
+    """Where the program sits inside this Tiwizi's AppImage (usr/lib/tiwizi/tiwizi), or ''."""
+    if appimage() is None:
+        return ""
+    return Path(sys.executable).resolve().relative_to(Path(os.environ["APPDIR"]).resolve()).as_posix()
+
+
+def _ours(command: str, markers: list[str], appimage_program: str = "") -> bool:
     cmd = command.strip().replace('"', "")
     if os_family() == "windows":
         cmd = cmd.lower()
         return any(cmd.startswith(m.lower()) for m in markers)
     if any(cmd.startswith(m) for m in markers):
+        return True
+    # Every AppImage launch runs from its own /tmp/.mount_* folder, so other copies have other folders.
+    if appimage_program and re.fullmatch(r"\S*/\.mount_[^/]+/" + re.escape(appimage_program), cmd.split(" ", 1)[0]):
         return True
     # macOS framework Python can rename argv[0]; still require "-m switchboard" from a Python
     first, _, rest = cmd.partition(" ")
@@ -133,8 +144,8 @@ def quit_everything(config=None) -> dict:
     elif fam == "linux":
         for kind in KINDS:
             service._run(["systemctl", "--user", "stop", f"switchboard-{kind}.service"], check=False)
-    markers = _markers()
-    others = [pid for pid, cmd in _processes() if pid != os.getpid() and _ours(cmd, markers)]
+    markers, program = _markers(), _appimage_program()
+    others = [pid for pid, cmd in _processes() if pid != os.getpid() and _ours(cmd, markers, program)]
     _stop(others)
     result = {"stopped": len(others), "unloaded": jobs}
     if own_job.startswith("com.switchboard."):
