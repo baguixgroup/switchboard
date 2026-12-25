@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Build tiwizi_<version>_<arch>.deb for Raspberry Pi OS / Debian / Ubuntu (Python included).
 #   bash packaging/linux/build-deb.sh
-# Build on the oldest system you want to support (the app needs that glibc or newer): Raspberry Pi OS
-# Bullseye builds run on Bullseye, Bookworm and Trixie. Needs: uv or Python 3.11+, dpkg-deb.
+# The package needs the newest glibc any bundled program or library needs, and says so in its Depends line.
+# The C++ runtime comes from the computer it's installed on, so release builds made on Debian 13 Trixie run on
+# Ubuntu 22.04, Debian 12 / Raspberry Pi OS Bookworm and newer. Needs: uv or Python 3.11+, dpkg-deb, readelf.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -30,13 +31,16 @@ ln -s /opt/switchboard/switchboard "$PKG/usr/bin/switchboard"
 ln -s /opt/switchboard/tiwizi "$PKG/usr/bin/tiwizi"
 ln -s /opt/switchboard/tazrivo "$PKG/usr/bin/tazrivo"   # earlier name
 SIZE="$(du -sk "$PKG/opt" | cut -f1)"
+# apt then refuses an older system with a clear message, instead of the app failing to start.
+GLIBC="$( { find "$PKG/opt" -type f -exec readelf -V --wide {} + 2>/dev/null || true; } \
+  | grep -o 'Name: GLIBC_[0-9][0-9.]*' | sed 's/.*GLIBC_//' | sort -V | tail -1 || true)"
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: switchboard
 Version: $VERSION
 Architecture: $ARCH
 Maintainer: Tiwizi <noreply@switchboard.local>
 Installed-Size: $SIZE
-Depends: libc6
+Depends: libc6${GLIBC:+ (>= $GLIBC)}, libgcc-s1, libstdc++6
 Recommends: git, rsync, openssh-client, espeak-ng
 Section: utils
 Priority: optional
@@ -70,4 +74,4 @@ EOF
 chmod 0755 "$PKG/DEBIAN/postinst"
 mkdir -p dist
 dpkg-deb --build --root-owner-group "$PKG" "dist/tiwizi_${VERSION}_${ARCH}.deb" >/dev/null
-echo "Built dist/tiwizi_${VERSION}_${ARCH}.deb"
+echo "Built dist/tiwizi_${VERSION}_${ARCH}.deb (needs glibc ${GLIBC:-unknown} or newer)"

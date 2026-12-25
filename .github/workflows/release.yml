@@ -60,27 +60,83 @@ jobs:
       matrix:
         runner: [ubuntu-24.04-arm, ubuntu-latest]   # arm64 (Raspberry Pi), amd64
     runs-on: ${{ matrix.runner }}
-    # Built on Debian Bullseye so the app also runs on older Raspberry Pi OS releases.
-    container: debian:bullseye
+    # Built on Debian 13 Trixie, the supported stable release. linux-test checks that the .deb also runs on
+    # the older systems it supports.
+    container: debian:trixie
     steps:
       - name: Build tools
         run: |
-          pkgs="curl ca-certificates binutils dpkg-dev git"
-          if ! { apt-get update -qq && apt-get install -y -qq $pkgs >/dev/null; }; then
-            # Bullseye's updates moved to archive.debian.org when its support ended.
-            echo "deb http://archive.debian.org/debian bullseye main" > /etc/apt/sources.list
-            echo "deb http://archive.debian.org/debian-security bullseye-security main" >> /etc/apt/sources.list
-            rm -f /etc/apt/sources.list.d/*
-            apt-get -o Acquire::Check-Valid-Until=false update -qq
-            apt-get install -y -qq $pkgs >/dev/null
-          fi
+          apt-get update -qq
+          apt-get install -y -qq curl ca-certificates binutils dpkg-dev file git >/dev/null
           curl -LsSf https://astral.sh/uv/install.sh | sh
       - uses: actions/checkout@v4
       - run: PATH="$HOME/.local/bin:$PATH" bash packaging/linux/build-deb.sh
+      - run: bash packaging/linux/build-appimage.sh
       - uses: actions/upload-artifact@v4
         with:
           name: linux-${{ matrix.runner }}
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+
+  linux-test:
+    # Installs each .deb on the oldest and newest systems it supports, then checks it starts and that this
+    # system's loader finds every library, at the versions it needs.
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm, ubuntu-latest]
+        system: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:latest", "debian:bookworm", "debian:trixie"]
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.system }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.runner }}
+      - name: Install and start
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ./tiwizi_*.deb >/dev/null
+          tiwizi --version
+          tazrivo --version >/dev/null && switchboard --version >/dev/null
+          missing=$(find /opt/switchboard -name '*.so*' -type f -exec env LD_LIBRARY_PATH=/opt/switchboard/_internal ldd {} \; 2>&1 \
+            | grep "version .* not found" | sort -u || true)
+          if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
+          echo "Every bundled library loads here."
+
+  appimage-test:
+    # Runs each AppImage on systems without apt: AlmaLinux 9 has the oldest glibc it supports (2.34).
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-latest, system: "almalinux:9"}
+          - {runner: ubuntu-latest, system: "fedora:latest"}
+          - {runner: ubuntu-latest, system: "archlinux:latest"}
+          - {runner: ubuntu-latest, system: "opensuse/tumbleweed"}
+          - {runner: ubuntu-24.04-arm, system: "almalinux:9"}
+          - {runner: ubuntu-24.04-arm, system: "fedora:latest"}
+          - {runner: ubuntu-24.04-arm, system: "opensuse/tumbleweed"}
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.system }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.runner }}
+      - name: Start the AppImage
+        run: |
+          command -v ldd >/dev/null || { echo "::error::ldd is missing on this system"; exit 1; }
+          chmod +x Tiwizi-*.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 ./Tiwizi-*.AppImage --version   # containers have no FUSE
+          ./Tiwizi-*.AppImage --appimage-extract >/dev/null
+          missing=$(find squashfs-root -name '*.so*' -type f -exec env LD_LIBRARY_PATH=squashfs-root/usr/lib/tiwizi/_internal ldd {} \; 2>&1 \
+            | grep -E "version .* not found|(libstdc\+\+|libgcc_s)\.so.* => not found" | sort -u || true)
+          if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
+          echo "Every bundled library loads here."
 
   android:
     runs-on: ubuntu-latest
@@ -143,7 +199,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, linux, android, ios]
+    needs: [macos, windows, linux, linux-test, appimage-test, android, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

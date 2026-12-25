@@ -80,4 +80,8 @@ elif MAC:
                      "NSMicrophoneUsageDescription": "Tiwizi uses your microphone only when you start dictation or voice chat with Laith.",
                  })
 else:
+    # Use the computer's own C++ runtime, not the build machine's: that copy needs the build machine's glibc, so a
+    # .deb built on Debian 13 wouldn't start on Ubuntu 24.04 or Raspberry Pi OS Bookworm. Every Debian and Ubuntu
+    # has both, and the bundled libraries only need 2015-era versions (GLIBCXX_3.4.21, GCC_4.2.0).
+    a.binaries = [b for b in a.binaries if not Path(b[0]).name.startswith(("libstdc++.so", "libgcc_s.so"))]
     coll = COLLECT(exe("tiwizi", True),exe("tazrivo", True),exe("switchboard", True), a.binaries, a.datas, strip=False, upx=False, name="switchboard")
