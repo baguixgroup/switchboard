@@ -169,7 +169,7 @@ Download the app for each computer from the [releases page](https://github.com/b
 |---|---|---|
 | **Mac** (Apple Silicon or Intel) | `Tiwizi-<version>-macos-arm64.dmg` / `-x86_64.dmg` | Open the DMG, drag Tiwizi to Applications. First time: right-click it, **Open** (it isn't from the App Store) |
 | **Windows** 10/11 | `Tiwizi-<version>-Setup.exe` | Run it (no admin needed). If SmartScreen appears: **More info**, **Run anyway** |
-| **Raspberry Pi** (64-bit) / Debian / Ubuntu | `tiwizi_<version>_arm64.deb` (`_amd64` for PCs). Needs Raspberry Pi OS / Debian 13 (Trixie) or newer, or Ubuntu 25.04+; on Raspberry Pi OS Bookworm or Ubuntu 24.04, install from source with `scripts/install-pi.sh` | `sudo apt install ./tiwizi_<version>_arm64.deb` |
+| **Raspberry Pi** (64-bit) / Debian / Ubuntu | `tiwizi_<version>_arm64.deb` (`_amd64` for PCs). Runs on Raspberry Pi OS / Debian 12 (Bookworm) or newer, and Ubuntu 22.04 or newer | `sudo apt install ./tiwizi_<version>_arm64.deb` |
 
 **Then open Tiwizi.** The setup wizard asks one question: is this computer the **hub** or does it
 **connect to your hub**?

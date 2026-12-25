@@ -60,8 +60,8 @@ jobs:
       matrix:
         runner: [ubuntu-24.04-arm, ubuntu-latest]   # arm64 (Raspberry Pi), amd64
     runs-on: ${{ matrix.runner }}
-    # Built on Debian 13 Trixie, the supported stable release. The .deb needs its glibc (2.41) or newer:
-    # Raspberry Pi OS / Debian 13+, Ubuntu 25.04+.
+    # Built on Debian 13 Trixie, the supported stable release. linux-test checks that the .deb also runs on
+    # the older systems it supports.
     container: debian:trixie
     steps:
       - name: Build tools
@@ -75,6 +75,34 @@ jobs:
         with:
           name: linux-${{ matrix.runner }}
           path: dist/*.deb
+
+  linux-test:
+    # Installs each .deb on the oldest and newest systems it supports, then checks it starts and that this
+    # system's loader finds every library, at the versions it needs.
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04-arm, ubuntu-latest]
+        system: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:latest", "debian:bookworm", "debian:trixie"]
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.system }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-${{ matrix.runner }}
+      - name: Install and start
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ./tiwizi_*.deb >/dev/null
+          tiwizi --version
+          tazrivo --version >/dev/null && switchboard --version >/dev/null
+          missing=$(find /opt/switchboard -name '*.so*' -type f -exec env LD_LIBRARY_PATH=/opt/switchboard/_internal ldd {} \; 2>&1 \
+            | grep "version .* not found" | sort -u || true)
+          if [ -n "$missing" ]; then echo "$missing"; exit 1; fi
+          echo "Every bundled library loads here."
 
   android:
     runs-on: ubuntu-latest
@@ -137,7 +165,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, linux, android, ios]
+    needs: [macos, windows, linux, linux-test, android, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
