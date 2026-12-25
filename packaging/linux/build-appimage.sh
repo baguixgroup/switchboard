@@ -2,7 +2,7 @@
 # Build Tiwizi-<version>-<arch>.AppImage: one file that runs on Linux without apt (Fedora, Arch, openSUSE...).
 #   bash packaging/linux/build-deb.sh && bash packaging/linux/build-appimage.sh
 # It packs the same program folder as the .deb (dist/switchboard), so it needs the same glibc or newer.
-# Needs: curl, and network access to github.com for appimagetool and the AppImage runtime it adds.
+# Needs: curl, file, and network access to github.com for appimagetool and the AppImage runtime it adds.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -13,6 +13,7 @@ case "$(uname -m)" in
   *) echo "No AppImage tools for $(uname -m)." >&2; exit 1 ;;
 esac
 [ -x dist/switchboard/tiwizi ] || { echo "Run packaging/linux/build-deb.sh first." >&2; exit 1; }
+command -v file >/dev/null || { echo "appimagetool needs the file command (apt install file)." >&2; exit 1; }
 
 APPDIR=build/appimage/Tiwizi.AppDir
 rm -rf "$APPDIR"

@@ -67,7 +67,7 @@ jobs:
       - name: Build tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq curl ca-certificates binutils dpkg-dev git >/dev/null
+          apt-get install -y -qq curl ca-certificates binutils dpkg-dev file git >/dev/null
           curl -LsSf https://astral.sh/uv/install.sh | sh
       - uses: actions/checkout@v4
       - run: PATH="$HOME/.local/bin:$PATH" bash packaging/linux/build-deb.sh
