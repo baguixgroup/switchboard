@@ -28,7 +28,7 @@ mkdir -p "$PKG/DEBIAN" "$PKG/opt" "$PKG/usr/bin"
 cp -a dist/switchboard "$PKG/opt/switchboard"
 ln -s /opt/switchboard/switchboard "$PKG/usr/bin/switchboard"
 ln -s /opt/switchboard/tiwizi "$PKG/usr/bin/tiwizi"
-ln -s /opt/switchboard/tazrivo "$PKG/usr/bin/tazrivo"
+ln -s /opt/switchboard/tazrivo "$PKG/usr/bin/tazrivo"   # earlier name
 SIZE="$(du -sk "$PKG/opt" | cut -f1)"
 cat > "$PKG/DEBIAN/control" <<EOF
 Package: switchboard

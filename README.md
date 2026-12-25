@@ -4,8 +4,9 @@
 
 Your AI. Working together.
 
-Tiwizi (ⵜⵉⵡⵉⵣⵉ) is the Amazigh word for collective work: neighbours coming together to get a job
-done. It is the new name for this project, formerly Tazrivo. Laith is its Atlas lion companion.
+*Tiwizi* (ⵜⵉⵡⵉⵣⵉ) is the Amazigh tradition of collective work: the whole village pitches in on one person's task. Here, your AI plans, apps and computers pitch in on yours. Laith, the lion, is your companion on top. Formerly called Tazrivo; the `tazrivo` command and existing installs keep working.
+
+Tiwizi is the new name for this project. Laith is its Atlas lion companion.
 
 One control plane for all your AI models, credits, tools, devices and machines.
 Runs on **Windows, macOS and Raspberry Pi**.
@@ -571,4 +572,4 @@ model, start a goal or send an external message by themselves.
 
 ## Updating existing installations
 
-The new app and installers are named Tiwizi (formerly Tazrivo). Existing Switchboard configuration folders, output locations, service identifiers and MCP registration names remain compatible. The `switchboard` and `tazrivo` commands are retained; new installations also provide `tiwizi`. Your pairing, account settings, chats and Laith preferences continue to use the same saved data.
+The new app and installers are named Tiwizi. Existing Switchboard configuration folders, output locations, service identifiers and MCP registration names remain compatible. The `switchboard` command is retained; new installations also provide `tiwizi`. Your pairing, account settings, chats and Laith preferences continue to use the same saved data.

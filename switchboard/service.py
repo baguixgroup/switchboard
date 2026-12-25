@@ -99,6 +99,29 @@ def _mac_install(kind: str) -> str:
     return f"macOS: {label} starts at login (started now)."
 
 
+def _outer_app(path: str) -> Path | None:
+    apps = [p for p in Path(path).parents if p.suffix == ".app"]
+    return apps[-1] if apps else None
+
+
+def mac_moved_app() -> Path | None:
+    """An older app that a login item still starts, e.g. Tazrivo.app after you installed Tiwizi.app."""
+    import plistlib
+
+    if os_family() != "macos" or not is_frozen():
+        return None
+    here = _outer_app(sys.executable)
+    for kind in COMMAND:
+        try:
+            program = plistlib.loads(_plist_path(kind).read_bytes())["ProgramArguments"][0]
+        except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
+            continue
+        old = _outer_app(program)
+        if old and here and old != here:
+            return old
+    return None
+
+
 def _mac_remove(kind: str) -> None:
     plist = _plist_path(kind)
     _run(["launchctl", "bootout", f"gui/{os.getuid()}", str(plist)], check=False)

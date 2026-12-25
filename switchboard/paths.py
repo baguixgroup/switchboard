@@ -75,7 +75,7 @@ def self_command(*args: str, gui: bool = False) -> list[str]:
         return [sys.executable, "-m", "switchboard", *args]
     exe = Path(sys.executable)
     if os_family() == 'macos' and exe.name == 'Laith' and len(exe.parents)>4 and exe.parents[3].name=='Helpers':
-        for name in ('Tiwizi','Tazrivo','Switchboard'):
+        for name in ('Tiwizi','Tazrivo','Switchboard'):  # current name, then earlier ones
             main=exe.parents[4]/'MacOS'/name
             if main.exists():exe=main;break
     if os_family() == "windows":

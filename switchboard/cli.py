@@ -175,9 +175,16 @@ def cmd_launch(cfg: Config, a) -> None:
             setup_wizard.run_text_wizard(cfg.home)
         return
     url = setup.dashboard_url(cfg.role, cfg.home)
-    if not setup_wizard.wait_ready(url, timeout=2):
-        from . import service
+    from . import service
 
+    old = service.mac_moved_app()
+    if old:  # e.g. Tazrivo.app still starts at login: move the login items to this app
+        from .quit import stop_programs_in
+
+        with contextlib.suppress(Exception):
+            print(service.install(cfg.role))  # unloads the old login items, starts this app's
+            stop_programs_in(old)  # and closes the old app's windows and Laith
+    if not setup_wizard.wait_ready(url, timeout=2):
         with contextlib.suppress(Exception):
             print(service.install(cfg.role))  # started at login normally; start it now if it isn't running
         setup_wizard.wait_ready(url, timeout=20)

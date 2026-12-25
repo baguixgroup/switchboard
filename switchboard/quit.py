@@ -2,7 +2,7 @@
 
 Nothing starts them again until you log in or open Tiwizi. Only this Tiwizi's own programs are stopped:
 processes of the current user whose program is inside the Tiwizi app (or, from source, this Python's
-`-m switchboard` / `tiwizi` / `tazrivo` commands).
+`-m switchboard` / `tiwizi` commands).
 """
 from __future__ import annotations
 
@@ -97,6 +97,14 @@ def _stop(pids: list[int]) -> None:
         if _alive(pid):
             with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.kill(pid, signal.SIGKILL)
+
+
+def stop_programs_in(folder) -> int:
+    """Stop this user's programs that run from `folder` (an older copy of the app)."""
+    marker = str(folder).rstrip("/") + "/"
+    pids = [pid for pid, cmd in _processes() if pid != os.getpid() and cmd.strip().startswith(marker)]
+    _stop(pids)
+    return len(pids)
 
 
 def quit_everything(config=None) -> dict:

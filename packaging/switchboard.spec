@@ -55,8 +55,7 @@ def exe(name, console, analysis=a,archive=pyz):
 
 
 if WIN:
-    # Tiwizi.exe: no console window (Start menu, tray, start-at-login). tiwizi-cli.exe: for terminals.
-    # Tazrivo and Switchboard programs stay for start-at-login entries and shortcuts made by older versions.
+    # Switchboard.exe: no console window (Start menu, tray, start-at-login). switchboard-cli.exe: for terminals.
     coll = COLLECT(exe("Tiwizi", False), exe("tiwizi-cli", True), exe("Tazrivo", False), exe("tazrivo-cli", True), exe("Switchboard", False), exe("switchboard-cli", True),exe('Laith',False,pet_a,pet_pyz), a.binaries, a.datas,pet_a.binaries,pet_a.datas,
                    strip=False, upx=False, name="Tiwizi")
 elif MAC:
@@ -66,7 +65,7 @@ elif MAC:
                               'LSUIElement':True,'LSMinimumSystemVersion':'14.4',
                               'NSMicrophoneUsageDescription':'Laith uses your microphone only when you start dictation or voice chat.',
                               'NSLocalNetworkUsageDescription':'Laith connects to your Tiwizi hub to handle the tasks you send.'})
-    coll = COLLECT(exe("Tiwizi", False), exe("Tazrivo", False), exe("Switchboard", False), a.binaries, a.datas, strip=False, upx=False, name="Tiwizi")
+    coll = COLLECT(exe("Tiwizi", False), exe("Switchboard", False), a.binaries, a.datas, strip=False, upx=False, name="Tiwizi")
     app = BUNDLE(coll, name="Tiwizi.app", icon=str(ICONS / "tiwizi.icns"),
                  bundle_identifier="com.baguixgroup.switchboard", version=VERSION,
                  info_plist={
