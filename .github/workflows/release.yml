@@ -56,6 +56,7 @@ jobs:
   linux:
     needs: test
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-24.04-arm, ubuntu-latest]   # arm64 (Raspberry Pi), amd64
     runs-on: ${{ matrix.runner }}
@@ -64,8 +65,15 @@ jobs:
     steps:
       - name: Build tools
         run: |
-          apt-get update -qq
-          apt-get install -y -qq curl ca-certificates binutils dpkg-dev git >/dev/null
+          pkgs="curl ca-certificates binutils dpkg-dev git"
+          if ! { apt-get update -qq && apt-get install -y -qq $pkgs >/dev/null; }; then
+            # Bullseye's updates moved to archive.debian.org when its support ended.
+            echo "deb http://archive.debian.org/debian bullseye main" > /etc/apt/sources.list
+            echo "deb http://archive.debian.org/debian-security bullseye-security main" >> /etc/apt/sources.list
+            rm -f /etc/apt/sources.list.d/*
+            apt-get -o Acquire::Check-Valid-Until=false update -qq
+            apt-get install -y -qq $pkgs >/dev/null
+          fi
           curl -LsSf https://astral.sh/uv/install.sh | sh
       - uses: actions/checkout@v4
       - run: PATH="$HOME/.local/bin:$PATH" bash packaging/linux/build-deb.sh
