@@ -57,7 +57,7 @@ class Pairing:
         return False
 
 
-DOWNLOAD_KINDS = {"macos": (".dmg",), "windows": (".exe", ".msi"), "pi": (".deb",)}
+DOWNLOAD_KINDS = {"macos": (".dmg",), "windows": (".exe", ".msi"), "pi": (".deb",), "android": (".apk",)}
 
 
 def downloads_dir(cfg):
@@ -65,7 +65,7 @@ def downloads_dir(cfg):
 
 
 def available_downloads(cfg) -> dict:
-    """Installers the hub can hand out itself: put Tiwizi-*.dmg / -Setup.exe / .deb files in <config>/downloads."""
+    """Installers the hub can hand out itself: put Tiwizi-*.dmg / -Setup.exe / .deb / .apk files in <config>/downloads."""
     d = downloads_dir(cfg)
     out: dict = {}
     if not d.is_dir():
