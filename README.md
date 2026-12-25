@@ -58,7 +58,7 @@ available in a browser for the Pi and other connected devices. No terminal is ne
 |---|---|
 | **Your Windows PC or Mac** (with the agent) | Click the **Tiwizi icon** in the system tray / menu bar, then **Open Tiwizi**. It opens the native Tiwizi window, connected through the local agent. The browser dashboard at `http://localhost:8766` is also available and needs no token. **Quit Tiwizi** in that menu stops every Tiwizi program on that computer (all windows, Laith, the agent, and a hub if it runs there); it stays off until you log in again or open Tiwizi, and only restarts on its own after a crash. From a terminal: `tiwizi quit` |
 | **The hub itself** | `http://localhost:8765` |
-| **Phone, tablet, any other device at home** | `http://<pi-ip>:8765` (the Pi installer prints it). Enter the token once (*Settings → About* shows it). On iPhone: Share → *Add to Home Screen*; on Android: menu → *Install app / Add to Home screen* |
+| **Phone or tablet** | The Tiwizi app for Android (`Tiwizi-<version>-Android.apk`) or iPhone/iPad. In the dashboard choose *Connections → Connect a computer → Phone*, then type the address and the 6-digit code it shows into the app. Or open `http://<pi-ip>:8765` in the phone's browser and add it to the home screen |
 | **Away from home** | Install [Tailscale](https://tailscale.com) on the Pi and your phone/laptop, then open the Pi's Tailscale address. Never port-forward 8765 on your router |
 | **Inside your AI apps** | `switchboard mcp export --target claude-desktop --write` (also `vscode`, `cursor`, `claude-code`, `codex`, `gemini-cli`), then chat in that app as usual |
 
@@ -254,6 +254,25 @@ or `~/.config/switchboard` (Linux/Pi):
 | `secrets.env` | API keys and the shared token (hub needs the API keys; agents only need the token) |
 | `credits.yaml` | your credits, free tiers, subscriptions, budgets |
 | `models.yaml` | your catalog overrides (written by `models sync`) |
+
+## Phone apps (Android and iPhone)
+
+The phone apps open your hub's dashboard, so everything works the same as on a computer: chat, Create,
+goals, plans, Laith. They connect with the same 6-digit pairing code as a computer, keep the token in the
+phone's secure storage, open ChatGPT/Grok and other links in their own apps, and save exported answers
+(PDF, Word, Markdown) to Downloads (Android) or the share sheet (iPhone). Sources are in `mobile/`.
+
+- **Android:** install `Tiwizi-<version>-Android.apk` from the release (or put it in `<config>/downloads`
+  and the hub's Phone tab offers it). Allow "install unknown apps" for your browser when asked.
+  Builds signed with the `TIWIZI_ANDROID_KEYSTORE` / `TIWIZI_ANDROID_KEYSTORE_PASSWORD` secrets update in
+  place; without them the APK is debug-signed and you uninstall before installing a newer one.
+- **iPhone / iPad:** Apple only lets signed apps onto a phone. Either unzip
+  `Tiwizi-<version>-iOS-Xcode-project.zip` on your Mac, open `ios/Tiwizi.xcodeproj`, choose your Apple ID
+  under *Signing & Capabilities* and press Run with the phone plugged in (a free Apple ID works, but the
+  app must be reinstalled every 7 days), or install `Tiwizi-<version>-iOS-unsigned.ipa` with a sideloading
+  tool that signs it with your Apple ID. TestFlight or the App Store need a paid Apple Developer account.
+- Voice chat in the phone apps needs the hub on `https://` (browsers only allow the microphone on secure
+  pages); everything else works over your home network's `http://`.
 
 ## Voice chat and dictation
 

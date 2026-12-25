@@ -60,9 +60,11 @@ def test_connect_lists_installers_the_hub_can_serve(tmp_path):
     d.mkdir()
     (d / "Switchboard-0.3.0-arm64.deb").write_bytes(b"deb")
     (d / "Switchboard-0.3.0-Setup.exe").write_bytes(b"exe")
+    (d / "Tiwizi-0.10.0-Android.apk").write_bytes(b"apk")
     (d / "notes.txt").write_text("x")
     with TestClient(create_app(Engine(cfg)), client=REMOTE, headers=H) as c:
         dl = c.get("/api/connect").json()["downloads"]
+        assert dl["android"]["name"] == "Tiwizi-0.10.0-Android.apk"  # phones download the app from the hub
         assert dl["pi"]["name"].endswith(".deb") and dl["windows"]["name"].endswith(".exe") and "macos" not in dl
         anon = TestClient(c.app, client=REMOTE)
         assert anon.get(dl["windows"]["url"]).content == b"exe"  # no token needed to fetch the app

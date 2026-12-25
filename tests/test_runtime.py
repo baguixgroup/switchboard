@@ -28,9 +28,11 @@ def test_background_path_recovers_nvm_native_claude_and_bundled_codex(tmp_path, 
     monkeypatch.setattr(Path, 'home', classmethod(lambda cls: tmp_path))
     monkeypatch.setattr(runtime, 'os_family', lambda: 'macos')
     monkeypatch.setattr(runtime, 'mac_app_dirs', lambda: [tmp_path / 'Applications'])
-    # Only the fake home's programs: a real node in /usr/local/bin or /usr/bin must not win.
-    monkeypatch.setattr(runtime, 'unix_system_dirs', lambda: [])
-    monkeypatch.setenv('PATH', str(tmp_path / 'no-system-programs'))
+    monkeypatch.setenv('PATH', '/usr/bin:/bin')
+    # Look only inside the fake home, so a Node.js installed on this machine (/usr/local/bin) can't win.
+    real_which = runtime.shutil.which
+    monkeypatch.setattr(runtime.shutil, 'which', lambda cmd, mode=os.F_OK | os.X_OK, path=None: real_which(
+        cmd, mode, os.pathsep.join(p for p in os.environ['PATH'].split(os.pathsep) if p.startswith(str(tmp_path)))))
     for version in ('v24.9.0', 'v24.21.0'):
         for name in ('node', 'npm', 'npx'):
             executable(tmp_path / '.nvm/versions/node' / version / 'bin' / name)

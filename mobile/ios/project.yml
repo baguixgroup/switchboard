@@ -1,0 +1,41 @@
+# Generate the Xcode project on a Mac:  brew install xcodegen && xcodegen   (CI does this for you)
+name: Tiwizi
+options:
+  bundleIdPrefix: com.baguixgroup
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.10.0"   # CI sets this from pyproject.toml
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+targets:
+  Tiwizi:
+    type: application
+    platform: iOS
+    sources: [Tiwizi]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.baguixgroup.tiwizi
+        PRODUCT_NAME: Tiwizi
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Tiwizi/Info.plist
+      properties:
+        CFBundleDisplayName: Tiwizi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: Tiwizi connects to your Tiwizi hub on your home network.
+        # Your hub is usually plain http:// on your home network or Tailscale.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+          NSAllowsLocalNetworking: true

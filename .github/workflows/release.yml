@@ -1,6 +1,6 @@
 name: Build installers
 
-# Push a tag like v0.3.0 to build every installer and attach them to a GitHub release.
+# Push a tag like v0.3.0 to build every installer (Mac, Windows, Linux, Android, iPhone) and attach them to a GitHub release.
 # "Run workflow" on the Actions tab builds them without releasing (download from the run's artifacts).
 on:
   push:
@@ -56,6 +56,7 @@ jobs:
   linux:
     needs: test
     strategy:
+      fail-fast: false
       matrix:
         runner: [ubuntu-24.04-arm, ubuntu-latest]   # arm64 (Raspberry Pi), amd64
     runs-on: ${{ matrix.runner }}
@@ -64,8 +65,15 @@ jobs:
     steps:
       - name: Build tools
         run: |
-          apt-get update -qq
-          apt-get install -y -qq curl ca-certificates binutils dpkg-dev git >/dev/null
+          pkgs="curl ca-certificates binutils dpkg-dev git"
+          if ! { apt-get update -qq && apt-get install -y -qq $pkgs >/dev/null; }; then
+            # Bullseye's updates moved to archive.debian.org when its support ended.
+            echo "deb http://archive.debian.org/debian bullseye main" > /etc/apt/sources.list
+            echo "deb http://archive.debian.org/debian-security bullseye-security main" >> /etc/apt/sources.list
+            rm -f /etc/apt/sources.list.d/*
+            apt-get -o Acquire::Check-Valid-Until=false update -qq
+            apt-get install -y -qq $pkgs >/dev/null
+          fi
           curl -LsSf https://astral.sh/uv/install.sh | sh
       - uses: actions/checkout@v4
       - run: PATH="$HOME/.local/bin:$PATH" bash packaging/linux/build-deb.sh
@@ -74,9 +82,68 @@ jobs:
           name: linux-${{ matrix.runner }}
           path: dist/*.deb
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Build the APK
+        env:
+          KEYSTORE_B64: ${{ secrets.TIWIZI_ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.TIWIZI_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # With the release key in secrets, every build can update the last one on a phone.
+          # Without it the APK is signed with this runner's throwaway debug key.
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tiwizi.jks"
+            export TIWIZI_KEYSTORE="$RUNNER_TEMP/tiwizi.jks" TIWIZI_KEYSTORE_PASSWORD="$KEYSTORE_PASSWORD"
+          else
+            echo "::warning::No TIWIZI_ANDROID_KEYSTORE secret: the APK is debug-signed, so updating it means uninstalling first."
+          fi
+          gradle -p mobile/android --no-daemon assembleRelease
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          mkdir -p dist
+          cp mobile/android/app/build/outputs/apk/release/app-release.apk "dist/Tiwizi-$version-Android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the iPhone app
+        run: |
+          brew install xcodegen
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          cd mobile/ios
+          sed -i '' "s/MARKETING_VERSION: \"[^\"]*\"/MARKETING_VERSION: \"$version\"/" project.yml
+          xcodegen generate
+          xcodebuild -project Tiwizi.xcodeproj -scheme Tiwizi -configuration Release -sdk iphoneos \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -25
+          mkdir -p Payload ../../dist
+          cp -R build/Build/Products/Release-iphoneos/Tiwizi.app Payload/
+          zip -qry "../../dist/Tiwizi-$version-iOS-unsigned.ipa" Payload
+          # The ready-to-open Xcode project: open it on a Mac, pick your Apple ID under Signing, press Run.
+          rm -rf build Payload
+          cd .. && zip -qry "../dist/Tiwizi-$version-iOS-Xcode-project.zip" ios
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios
+          path: |
+            dist/*.ipa
+            dist/*.zip
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [macos, windows, linux]
+    needs: [macos, windows, linux, android, ios]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

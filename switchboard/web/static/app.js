@@ -1062,13 +1062,29 @@ async function deviceAction(node, dev, act, btn) {
 async function connectWizard() {
   const c = await api("/api/connect");
   const m = modal({ title: "Connect a computer", wide: true, body: "" });
-  const os = { windows: "Windows", macos: "Mac", pi: "Raspberry Pi / Linux" };
+  const os = { windows: "Windows", macos: "Mac", pi: "Raspberry Pi / Linux", phone: "Phone" };
   let code = null, timer = null, adv = false;
   const dl = (k) => (c.downloads || {})[k];
   const fmt = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   const draw = (k) => {
     const file = dl(k);
-    m.setBody(`<div class="tabs">${Object.entries(os).map(([id, l]) => `<button data-os="${id}" class="${id === k ? "on" : ""}">${l}</button>`).join("")}</div>
+    const codeHtml = `<div class="row" style="margin-top:8px">${code && code.code
+            ? `<span class="mono" style="font-size:28px;font-weight:700;letter-spacing:8px">${esc(code.code)}</span><span class="small muted" id="pairLeft">valid ${fmt(code.expires_in)}</span>`
+            : `<button class="primary" id="newCode">Show a pairing code</button>`}</div>`;
+    const tabs = `<div class="tabs">${Object.entries(os).map(([id, l]) => `<button data-os="${id}" class="${id === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+    if (k === "phone") {
+      const apk = dl("android");
+      m.setBody(`${tabs}<ol class="steps">
+        <li>Install Tiwizi on the phone.
+          <div class="tiny muted"><b>Android:</b> ${apk ? `open this page on the phone and download <a href="${esc(apk.url)}" download>${esc(apk.name)}</a>`
+            : `download the Tiwizi Android app${c.releases_url ? ` (<a href="${esc(c.releases_url)}" target="_blank" rel="noopener">here</a>)` : ""}`}, open it and allow installing it.
+          <b>iPhone / iPad:</b> install it from TestFlight, or from Xcode on your Mac.</div></li>
+        <li>Open Tiwizi on the phone and type this hub address: <span class="mono">${c.hub_urls.map(esc).join("</span> or <span class=\"mono\">")}</span>
+          <div class="tiny muted">The phone must be on the same Wi-Fi, or on Tailscale when you're away.</div></li>
+        <li>Enter this pairing code:${codeHtml}<div class="tiny muted" style="margin-top:6px">Works once, for 10 minutes.</div></li>
+        <li>That's it. Your dashboard opens on the phone.</li></ol>`);
+    } else
+    m.setBody(`${tabs}
       <ol class="steps">
         <li>${file ? `Download and install <a href="${esc(file.url)}" download>${esc(file.name)}</a> on that computer.`
           : `Install the Tiwizi app on that computer${c.releases_url ? ` (<a href="${esc(c.releases_url)}" target="_blank" rel="noopener">download it here</a>)` : ""}.`}
@@ -1077,16 +1093,15 @@ async function connectWizard() {
             : `<div class="tiny muted">Then run <span class="mono">switchboard setup</span> in its terminal.</div>`}</li>
         <li>Open Tiwizi, choose <b>Connect to my hub</b>. It finds this hub on its own.</li>
         <li>Enter this pairing code:
-          <div class="row" style="margin-top:8px">${code && code.code
-            ? `<span class="mono" style="font-size:28px;font-weight:700;letter-spacing:8px">${esc(code.code)}</span><span class="small muted" id="pairLeft">valid ${fmt(code.expires_in)}</span>`
-            : `<button class="primary" id="newCode">Show a pairing code</button>`}</div>
+          ${codeHtml}
           <div class="tiny muted" style="margin-top:6px">Works once, for 10 minutes. If it doesn't find the hub, type the address ${c.hub_urls.map(esc).join(" or ")}.</div></li>
         <li>That's it. The computer appears here within a minute${k === "pi" ? "" : ", with a Tiwizi icon in its " + (k === "windows" ? "system tray" : "menu bar")}.</li></ol>
       <details ${adv ? "open" : ""} id="advanced"><summary class="small muted">Install from the command line instead</summary>
         <p class="small" style="margin-top:8px">${esc(c.steps[k][0])}</p>${copyBox(c.steps[k][1])}
         <p class="tiny muted">The token in the command lets that computer join; keep it private.</p></details>`);
     $$("[data-os]", m.el).forEach((b) => (b.onclick = () => draw(b.dataset.os)));
-    $("#advanced", m.el).ontoggle = (e) => (adv = e.target.open);
+    const advEl = $("#advanced", m.el);
+    if (advEl) advEl.ontoggle = (e) => (adv = e.target.open);
     const nb = $("#newCode", m.el);
     if (nb) nb.onclick = async () => {
       code = await api("/api/pair/code", { method: "POST", body: {} });
@@ -1102,7 +1117,7 @@ async function connectWizard() {
   };
   const cur = await api("/api/pair/code");
   if (cur.code) code = cur;
-  draw(navigator.platform && /mac/i.test(navigator.platform) ? "macos" : /linux|arm/i.test(navigator.platform) ? "pi" : "windows");
+  draw(/android|iphone|ipad/i.test(navigator.userAgent) ? "phone" : navigator.platform && /mac/i.test(navigator.platform) ? "macos" : /linux|arm/i.test(navigator.platform) ? "pi" : "windows");
 }
 async function renderApps() {
   const me = rid;

@@ -1,0 +1,39 @@
+plugins { id "com.android.application" }
+
+// Version comes from pyproject.toml so the phone app and the desktop app share one number.
+def pyVersion = (new File(rootDir, "../../pyproject.toml").text =~ /(?m)^version\s*=\s*"([^"]+)"/)[0][1]
+def parts = pyVersion.tokenize(".").collect { it.replaceAll("\\D.*", "") as int }
+
+android {
+    namespace "com.baguixgroup.tiwizi"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.baguixgroup.tiwizi"
+        minSdk 24
+        targetSdk 35
+        versionName pyVersion
+        versionCode parts[0] * 10000 + parts[1] * 100 + parts[2]
+    }
+    // CI passes the release key through environment variables (GitHub secrets).
+    signingConfigs {
+        release {
+            def ks = System.getenv("TIWIZI_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("TIWIZI_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("TIWIZI_KEY_ALIAS") ?: "tiwizi"
+                keyPassword System.getenv("TIWIZI_KEY_PASSWORD") ?: System.getenv("TIWIZI_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv("TIWIZI_KEYSTORE") ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

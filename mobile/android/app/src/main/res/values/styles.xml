@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Tiwizi" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorPrimary">#173D35</item>
+        <item name="android:colorAccent">#C8743A</item>
+        <item name="android:statusBarColor">#173D35</item>
+        <item name="android:navigationBarColor">#F8F5ED</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>
